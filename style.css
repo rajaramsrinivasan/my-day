@@ -68,3 +68,7 @@ button.danger,.big{color:#FFB08F}.part button,nav button[aria-pressed=true]{colo
 @media print{:root{--ink:#000;--mut:#333}}
 }
 @media print{body,.card{background:#fff!important;color:#000!important}}
+.q{display:flex;flex-direction:column;gap:8px}.q>button{text-align:left;width:100%}
+.q .go{background:var(--main);color:#fff}.q .grid button:not(.go){border-color:#DADCEB}.q button.more{min-height:48px;background:transparent;border-color:#DADCEB}
+.food,.q>.food{background:#F6EEDC}.medicine{background:#F4E6EB}.phone,.people,.metime,.q>.none{background:#E8E9F6}.attack{background:#F8E4DA}.exercise,.breathing{background:#E0F0EA}.screen,.shower{background:#E2EDF7}
+@media (prefers-color-scheme:dark){.food,.q>.food{background:#4A3F22}.medicine{background:#4A2B38}.phone,.people,.metime,.q>.none{background:#343864}.attack{background:#55301F}.exercise,.breathing{background:#1F4339}.screen,.shower{background:#1F3A57}.q .go{background:#4F5FD0}.q .grid button:not(.go),.q button.more{border-color:#474C7A;background:transparent}}

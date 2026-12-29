@@ -11,43 +11,46 @@ const hourName = (h) => `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`;
 
 const TYPES = {
   food: "Food or drink", water: "Water", medicine: "Medicine", exercise: "Exercise", breathing: "Breathing",
-  shower: "Head bath", phone: "Phone talk", screen: "Screen or TV", people: "Talking to people", sleep: "Sleep", note: "Note",
+  shower: "Head bath", phone: "Phone talk", screen: "Screen or TV", people: "Talking in person", metime: "Me time", sleep: "Sleep", note: "Note",
 };
 const DAIRY = /milk|curd|paneer|cheese|butter|ghee|yog(h)?urt|lassi|payasam/i;
 const PROTEIN = /egg|fish|chicken|mutton|meat|dal|dhal|sambar|paneer|curd|milk|bean|chickpea|chana|sprout|soya|tofu|nut|idli|dosa/i;
 
-const NONE = { medicine: "No medicine today", nightmed: "No night medicine", offmoment: "No off moment today" };
-// Only the key items count, so a rest day without exercise does not look like a failure.
-const meal = (name) => (l) => l.some((e) => e.type === "food" && e.meal === name);
-const none = (l, what) => l.some((e) => e.type === "none" && e.what === what);
-const KEY_ITEMS = [
+const NONE = { snack: "No snacks today", talk: "No long talking today", metime: "No me time today", exercise: "No exercise today", medicine: "No medicine today", nightmed: "No night medicine", offmoment: "No off moment today" };
+// The day is a short list of key moments. Each answer records its own time, so irregular habits show up.
+const meal = (name) => (e) => e.type === "food" && e.meal === name;
+const of = (...types) => (e) => types.includes(e.type);
+const q = (title, match, type, preset = {}, no = null) => ({ title, match, type, preset, no });
+const PARTS = [
   ["Morning", [
-    ["Sleep", (l) => l.some((e) => e.type === "sleep"), "sleep", { hour: 6 }],
-    ["Breakfast", meal("Breakfast"), "food", { meal: "Breakfast", hour: 8 }],
-    ["Medicine", (l) => l.some((e) => e.type === "medicine") || none(l, "medicine"), "medicine", { hour: 9 }, "medicine"]]],
+    q("When did you sleep and wake up?", of("sleep"), "sleep"),
+    q("Breakfast", meal("Breakfast"), "food", { meal: "Breakfast" }),
+    q("Medicines", of("medicine"), "medicine", {}, "medicine")]],
   ["Day", [
-    ["Lunch", meal("Lunch"), "food", { meal: "Lunch", hour: 13 }],
-    ["Water", (l) => l.some((e) => e.type === "water"), "water", { hour: 14 }]]],
+    q("Lunch", meal("Lunch"), "food", { meal: "Lunch" }),
+    q("Snacks or munching", (e) => e.type === "food" && ["Snack", "Drink"].includes(e.meal), "food", { meal: "Snack" }, "snack")]],
   ["Evening", [
-    ["Dinner", meal("Dinner"), "food", { meal: "Dinner", hour: 20 }],
-    ["Off moment?", (l) => l.some((e) => e.type === "attack") || none(l, "offmoment"), "attack", { hour: 18 }, "offmoment"]]],
-  ["Night", [
-    ["Night medicine", (l) => l.some((e) => e.type === "medicine" && e.hour >= 20) || none(l, "nightmed"), "medicine", { hour: 21 }, "nightmed"]]],
+    q("Dinner", meal("Dinner"), "food", { meal: "Dinner" }),
+    q("Long talking, phone or in person", of("phone", "people"), "people", {}, "talk"),
+    q("Me time, doing nothing", of("metime"), "metime", {}, "metime"),
+    q("Any off moment?", of("attack"), "attack", {}, "offmoment")]],
 ];
-function filled(d) {
-  const l = on(d), all = KEY_ITEMS.flatMap(([, items]) => items);
-  return Math.round((100 * all.filter(([, done]) => done(l)).length) / all.length);
-}
+const EXTRAS = [
+  q("Exercise, yoga or neck moves", of("exercise", "breathing"), "exercise", {}, "exercise"),
+  q("Screen or TV", of("screen"), "screen"),
+  q("Head bath", of("shower"), "shower"),
+  q("Note", of("note"), "note"),
+];
+const answered = (l, item) => l.some((e) => item.match(e) || (e.type === "none" && e.what === item.no));
+const percent = (l, items) => Math.round((100 * items.filter((i) => answered(l, i)).length) / items.length);
+const filled = (d) => percent(on(d), PARTS.flatMap(([, items]) => items));
 const bar = (pct) => `<span class="bar"><span style="width:${pct}%"></span></span>`;
-function progressSheet() {
-  const l = on(day);
-  sheet.innerHTML = `<h2>${esc(nice(day))}: ${filled(day)}% filled</h2>` + KEY_ITEMS.map(([part, items]) => {
-    const pct = Math.round((100 * items.filter(([, done]) => done(l)).length) / items.length);
-    return `<div class="card part"><b>${part}: ${pct}%</b>${bar(pct)}${items.map(([name, done, , , no], i) => done(l) ? `<div>${name} ✓</div>` :
-      `<div class="grid"><button data-miss="${part}:${i}" class="${no ? "" : "wide"}">+ ${name}</button>${no ? `<button data-none="${no}">${NONE[no].replace(" today", "")}</button>` : ""}</div>`).join("")}</div>`;
-  }).join("") + `<p><button data-close style="width:100%">Close</button></p>`;
-  if (!sheet.open) sheet.showModal();
-}
+const clock = (e) => e.time || `${pad(e.hour)}:00`;
+const at = (e) => {
+  const [h, m] = clock(e).split(":").map(Number);
+  return `${h % 12 || 12}:${pad(m)} ${h < 12 ? "am" : "pm"}`;
+};
+const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
 let entries = load();
 let day = today(), tab = "day", month = today().slice(0, 7), range = 7;
@@ -59,7 +62,7 @@ function persist() {
   Drive.queue();
 }
 const live = () => entries.filter((e) => !e.del);
-const on = (d) => live().filter((e) => e.date === d).sort((a, b) => a.hour - b.hour || a.updated - b.updated);
+const on = (d) => live().filter((e) => e.date === d).sort((a, b) => clock(a).localeCompare(clock(b)) || a.updated - b.updated);
 // Keep the newest copy of each entry, so two phones or a restore never lose edits.
 function merge(a, b) {
   const map = new Map();
@@ -82,7 +85,8 @@ function label(e) {
     case "shower": return "Head bath";
     case "phone": return `Phone talk, ${dur(e.minutes)}`;
     case "screen": return `${e.kind}, ${dur(e.minutes)}`;
-    case "people": return `Talking to people, ${dur(e.minutes)}`;
+    case "people": return `Talking in person, ${dur(e.minutes)}`;
+    case "metime": return `Me time, ${dur(e.minutes)}`;
     case "sleep": return `Woke up. Slept ${dur(minutesSlept(e))} (${e.bed} to ${e.wake})`;
     case "attack": return `${e.what === "Head spinning" ? "Head spinning (vertigo)" : e.what === "Headache" ? "Headache (migraine)" : e.what}, ${e.severity.toLowerCase()}. ${e.start}. Vomiting: ${e.vomit.toLowerCase()}${e.text ? ". " + e.text : ""}`;
     case "none": return NONE[e.what];
@@ -97,19 +101,26 @@ function render() {
   if (tab === "day") $(".dates [aria-pressed=true]")?.scrollIntoView({ inline: "center", block: "nearest" });
 }
 
+function card(l, part, item, i) {
+  const mine = l.filter((e) => item.match(e) || (e.type === "none" && e.what === item.no));
+  const add = `data-ask="${part}:${i}"`;
+  return `<div class="card q"><b>${item.title}${mine.length ? " ✓" : ""}</b>
+    ${mine.map((e) => `<button class="${e.type}" data-edit="${e.id}">${e.type === "none" ? "" : `<b>${at(e)}</b> `}${esc(label(e))}</button>`).join("")}
+    ${mine.length ? `<button class="more" ${add}>+ Add another</button>` :
+      `<div class="grid"><button class="go ${item.no ? "" : "wide"}" ${add}>+ Add</button>${item.no ? `<button data-none="${item.no}">None</button>` : ""}</div>`}</div>`;
+}
 function dayView() {
   const dates = [];
   for (let i = -14; i <= 3; i++) { const d = fromIso(day); d.setDate(d.getDate() + i); if (iso(d) <= today()) dates.push(iso(d)); }
-  const list = on(day);
-  const hours = [...new Set([...Array.from({ length: 18 }, (_, i) => i + 5), ...list.map((e) => e.hour)])].sort((a, b) => a - b);
-  const water = list.filter((e) => e.type === "water").reduce((n, e) => n + e.glasses, 0);
+  const l = on(day);
+  const water = l.filter((e) => e.type === "water").reduce((n, e) => n + e.glasses, 0);
   return `<header><h1>${esc(nice(day))}</h1><div class="dates">${dates.map((d) =>
     `<button data-day="${d}" aria-pressed="${d === day}" class="${on(d).length ? "has" : ""}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<br>${fromIso(d).getDate()}</button>`).join("")}</div>
     <label class="pick">Other date<input type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></label></header>
-  <div class="pad"><button class="progress" data-progress>${day === today() ? "Today" : "This day"}: ${filled(day)}% filled${bar(filled(day))}</button><div class="card water-row"><b>Water: ${water} glass${water === 1 ? "" : "es"}</b><button data-water>+ 1 glass</button></div>
-  ${hours.map((h) => `<div class="hour"><b>${hourName(h)}</b><div>${list.filter((e) => e.hour === h).map((e) =>
-    `<button class="${e.type}" data-edit="${e.id}">${esc(label(e))}</button>`).join("")}
-    <button class="add" data-add="${h}" aria-label="Add at ${hourName(h)}">+ Add</button></div></div>`).join("")}</div>`;
+  <div class="pad"><div class="card"><b>${day === today() ? "Today" : "This day"}: ${filled(day)}% filled</b>${bar(filled(day))}</div>
+  <div class="card water-row"><b>Water: ${water} glass${water === 1 ? "" : "es"}</b><button data-water>+ 1 glass</button></div>
+  ${PARTS.map(([part, items]) => `<h2>${part} · ${percent(l, items)}%</h2>${items.map((item, i) => card(l, part, item, i)).join("")}`).join("")}
+  <h2>Also, if you like</h2>${EXTRAS.map((item, i) => card(l, "Extra", item, i)).join("")}</div>`;
 }
 
 function historyView() {
@@ -128,15 +139,23 @@ function historyView() {
   <div class="card"><span class="big">${bad}</span> day${bad === 1 ? "" : "s"} with an off moment</div>
   <div class="cal">${["S", "M", "T", "W", "T", "F", "S"].map((x) => `<b>${x}</b>`).join("")}${cells.join("")}</div>
   <div class="small">Tap a day to add or fix it.</div>
-  ${attacks.map((e) => `<div class="card"><b>${esc(nice(e.date))}, ${hourName(e.hour)}</b><br>${esc(label(e))}</div>`).join("")}</div>`;
+  ${attacks.map((e) => `<div class="card"><b>${esc(nice(e.date))}, ${at(e)}</b><br>${esc(label(e))}</div>`).join("")}</div>`;
 }
 
 // Each clue looks only at what happened before the first attack of the day.
+const MEALS = ["Breakfast", "Lunch", "Dinner"];
+function usual(name) {
+  const t = live().filter(meal(name)).map((e) => mins(clock(e))).sort((a, b) => a - b);
+  return t.length ? t[Math.floor(t.length / 2)] : null;
+}
 const CLUES = [
+  ["A meal over 1 hour off the usual time", (l) => { const m = l.filter((e) => e.type === "food" && MEALS.includes(e.meal)); return m.length ? m.some((e) => Math.abs(mins(clock(e)) - usual(e.meal)) > 60) : null; }],
+  ["Had snacks", (l) => l.some((e) => e.type === "food" && e.meal === "Snack") ? true : l.some((e) => e.type === "none" && e.what === "snack") ? false : null],
+  ["Talking over 2 hours", (l) => l.filter((e) => e.type === "phone" || e.type === "people").reduce((n, e) => n + e.minutes, 0) > 120],
+  ["No me time", (l) => l.some((e) => e.type === "metime") ? false : l.some((e) => e.type === "none" && e.what === "metime") ? true : null],
   ["Slept less than 6 hours", (l) => { const s = l.filter((e) => e.type === "sleep"); return s.length ? s.reduce((n, e) => n + minutesSlept(e), 0) < 360 : null; }],
   ["Head bath", (l) => l.some((e) => e.type === "shower")],
   ["Screen or TV over 3 hours", (l) => l.filter((e) => e.type === "screen").reduce((n, e) => n + e.minutes, 0) > 180],
-  ["Phone talk over 1 hour", (l) => l.filter((e) => e.type === "phone").reduce((n, e) => n + e.minutes, 0) > 60],
   ["Had dairy", (l) => { const f = l.filter((e) => e.type === "food"); return f.length ? f.some((e) => DAIRY.test(e.text)) : null; }],
 ];
 function trendsView() {
@@ -144,7 +163,7 @@ function trendsView() {
   const bad = [], good = [];
   for (const d of days) {
     const l = on(d), a = l.find((e) => e.type === "attack");
-    if (a) bad.push(l.filter((e) => e.type === "sleep" || e.hour <= a.hour));
+    if (a) bad.push(l.filter((e) => e.type === "sleep" || e.type === "none" || clock(e) <= clock(a)));
     else if (d < today()) good.push(l);
   }
   const rate = (set, test) => { const r = set.map(test).filter((x) => x !== null); return `${r.filter(Boolean).length} of ${r.length}`; };
@@ -170,12 +189,12 @@ function shareView() {
   <label for="restore">Restore from a backup file</label><input type="file" id="restore" accept="application/json,.json">
   </div>
   <h2>Report: last ${range} days</h2>
-  ${days.length ? `<table><tr><th>Day</th><th>What happened</th></tr>${days.map((d) => `<tr><td>${esc(nice(d))}</td><td>${on(d).map((e) => `${hourName(e.hour)}: ${esc(label(e))}`).join("<br>")}</td></tr>`).join("")}</table>` : `<div class="card">No entries yet.</div>`}</div>`;
+  ${days.length ? `<table><tr><th>Day</th><th>What happened</th></tr>${days.map((d) => `<tr><td>${esc(nice(d))}</td><td>${on(d).map((e) => `${e.type === "none" ? "" : at(e) + ": "}${esc(label(e))}`).join("<br>")}</td></tr>`).join("")}</table>` : `<div class="card">No entries yet.</div>`}</div>`;
 }
 function summary() {
   const days = reportDays(), attacks = days.flatMap(on).filter((e) => e.type === "attack");
   return `My Day, last ${range} days: ${attacks.length} off moment(s) on ${new Set(attacks.map((e) => e.date)).size} day(s).\n` +
-    attacks.map((e) => `${nice(e.date)} ${hourName(e.hour)}: ${label(e)}`).join("\n");
+    attacks.map((e) => `${nice(e.date)} ${at(e)}: ${label(e)}`).join("\n");
 }
 
 /* Forms */
@@ -195,29 +214,28 @@ const FIELDS = {
   phone: (e) => minutes(e.minutes),
   screen: (e) => select("kind", "What?", ["Phone screen", "Social media", "Laptop", "TV", "Movie"], e.kind) + minutes(e.minutes || 60),
   people: (e) => minutes(e.minutes),
+  metime: (e) => minutes(e.minutes || 15),
   sleep: (e) => input("bed", "Went to bed", e.bed || "22:30", 'type="time" required') + input("wake", "Woke up", e.wake || "06:00", 'type="time" required'),
   note: (e) => input("text", "Note", e.text ?? "", "required"),
   attack: (e) => select("what", "What are you feeling?", ["Head spinning", "Headache", "Not feeling right"], e.what) +
     select("start", "How did it start?", ["Room spinning", "Turning my head", "Getting up", "Lying down", "Light-headed", "Not sure"], e.start) +
     select("severity", "How bad?", ["Mild", "Medium", "Severe"], e.severity) +
     select("vomit", "Feel like vomiting?", ["No", "Nausea", "Vomited"], e.vomit) +
-    input("text", "Anything else? (optional)", e.text ?? "") +
+    input("text", "What were you doing just before?", e.text ?? "") +
     `<div class="small">Sudden bad headache, weakness, numbness, double vision or trouble speaking: call 112 now.</div>`,
 };
 
 const sheet = $("#sheet");
-function chooser(hour) {
-  sheet.innerHTML = `<h2>${hourName(hour)}: what did you do?</h2><div class="grid">${Object.entries(TYPES).map(([k, v]) =>
-    `<button class="${k}" data-type="${k}" data-hour="${hour}">${v}</button>`).join("")}</div><p><button data-close style="width:100%">Close</button></p>`;
-  if (!sheet.open) sheet.showModal();
-}
 function form(type, entry) {
   const e = entry || {};
-  const hour = e.hour ?? new Date().getHours();
+  const now = new Date();
+  // Times are left blank on purpose: a pre-filled time would hide irregular habits.
+  const time = e.id ? clock(e) : type === "attack" && day === today() ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : "";
   const hint = type === "food" && e.text ? `<div class="card food">Rough guess. Protein food: ${PROTEIN.test(e.text) ? "yes" : "not seen"}. Dairy: ${DAIRY.test(e.text) ? "yes" : "not seen"}.</div>` : "";
-  sheet.innerHTML = `<h2>${type === "attack" ? "Off moment" : TYPES[type]}, ${esc(nice(e.date || day))}</h2><form method="dialog" data-kind="${type}" data-id="${e.id || ""}">
-    <label for="f-hour">Time</label><select id="f-hour" name="hour">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === hour ? "selected" : ""}>${hourName(h)}</option>`).join("")}</select>
-    ${FIELDS[type](e)}${hint}<button class="primary">Save</button>
+  const talk = type === "people" || type === "phone" ? select("kind", "How?", ["In person", "On the phone"], type === "phone" ? "On the phone" : "In person") : "";
+  sheet.innerHTML = `<h2>${type === "attack" ? "Off moment" : talk ? "Talking" : TYPES[type]}, ${esc(nice(e.date || day))}</h2><form method="dialog" data-kind="${type}" data-id="${e.id || ""}">
+    ${type === "sleep" ? "" : input("time", "What time?", time, 'type="time" required')}
+    ${talk}${FIELDS[type](e)}${hint}<button class="primary">Save</button>
     ${e.id ? `<button type="button" class="danger" data-delete="${e.id}">Delete</button>` : ""}<button type="button" data-close>Cancel</button></form>`;
   if (!sheet.open) sheet.showModal();
 }
@@ -230,14 +248,11 @@ document.addEventListener("click", async (ev) => {
   if (d.tab) { tab = d.tab; if (tab === "day") day = today(); }
   else if (b.id === "attack") return form("attack");
   else if (d.day || d.open) { day = d.day || d.open; tab = "day"; }
-  else if ("progress" in d) return progressSheet();
-  else if (d.miss) {
-    const [part, i] = d.miss.split(":");
-    const [, , type, preset] = KEY_ITEMS.find(([p]) => p === part)[1][Number(i)];
-    return form(type, { ...preset });
-  } else if (d.none) { add({ type: "none", what: d.none, date: day, hour: d.none === "medicine" ? 9 : d.none === "offmoment" ? 18 : 21 }); render(); return progressSheet(); }
-  else if (d.add) return chooser(Number(d.add));
-  else if (d.type) return form(d.type, { hour: Number(d.hour) });
+  else if (d.ask) {
+    const [part, i] = d.ask.split(":");
+    const item = part === "Extra" ? EXTRAS[Number(i)] : PARTS.find(([p]) => p === part)[1][Number(i)];
+    return form(item.type, { ...item.preset });
+  } else if (d.none) { add({ type: "none", what: d.none, date: day, hour: 23 }); }
   else if (d.edit) { const e = entries.find((x) => x.id === d.edit);
     if (e.type !== "none") return form(e.type, e);
     if (!confirm("Remove this answer?")) return;
@@ -247,7 +262,7 @@ document.addEventListener("click", async (ev) => {
     if (!confirm("Delete this entry?")) return;
     Object.assign(entries.find((x) => x.id === d.delete), { del: true, updated: Date.now() });
     persist(); sheet.close();
-  } else if ("water" in d) { add({ type: "water", glasses: 1, date: day, hour: day === today() ? new Date().getHours() : 12 }); }
+  } else if ("water" in d) { const h = day === today() ? new Date().getHours() : 12; add({ type: "water", glasses: 1, date: day, hour: h, time: `${pad(h)}:00` }); }
   else if (d.month) { const m = fromIso(month + "-01"); m.setMonth(m.getMonth() + Number(d.month)); month = iso(m).slice(0, 7); }
   else if (d.range) range = Number(d.range);
   else if ("print" in d) return window.print();
@@ -267,13 +282,18 @@ function add(data) { entries.push({ ...data, id: crypto.randomUUID(), updated: D
 document.addEventListener("submit", (ev) => {
   ev.preventDefault();
   const f = ev.target, data = Object.fromEntries(new FormData(f));
-  for (const k of ["hour", "minutes", "glasses"]) if (k in data) data[k] = Number(data[k]);
+  for (const k of ["minutes", "glasses"]) if (k in data) data[k] = Number(data[k]);
+  let type = f.dataset.kind;
+  if (type === "people" || type === "phone") { type = data.kind === "On the phone" ? "phone" : "people"; delete data.kind; }
+  if (type === "sleep") data.time = data.wake;
+  data.hour = Number(data.time.slice(0, 2));
   const old = entries.find((x) => x.id === f.dataset.id);
-  if (old) { Object.assign(old, data, { updated: Date.now() }); persist(); }
-  else add({ ...data, type: f.dataset.kind, date: day });
-  if (f.dataset.kind === "attack") for (const x of on(day)) if (x.type === "none" && x.what === "offmoment") Object.assign(x, { del: true, updated: Date.now() });
-  persist();
-  sheet.close(); render();
+  if (old) Object.assign(old, data, { type, updated: Date.now() });
+  else add({ ...data, type, date: day });
+  // A real answer replaces an earlier "none" for the same question.
+  const item = [...PARTS.flatMap(([, i]) => i), ...EXTRAS].find((i) => i.match({ ...data, type }));
+  for (const x of on(old ? old.date : day)) if (x.type === "none" && item?.no === x.what) Object.assign(x, { del: true, updated: Date.now() });
+  persist(); sheet.close(); render();
 });
 document.addEventListener("change", async (ev) => {
   if (ev.target.id === "jump" && ev.target.value && ev.target.value <= today()) { day = ev.target.value; render(); }
@@ -285,7 +305,7 @@ document.addEventListener("change", async (ev) => {
     } catch { alert("That file is not a journal backup."); }
   }
 });
-const valid = (e) => e && typeof e.id === "string" && /^[\w-]+$/.test(e.id) && /^\d{4}-\d\d-\d\d$/.test(e.date) && Number.isInteger(e.hour) && (e.type in TYPES || e.type === "attack" || (e.type === "none" && e.what in NONE));
+const valid = (e) => e && typeof e.id === "string" && /^[\w-]+$/.test(e.id) && /^\d{4}-\d\d-\d\d$/.test(e.date) && Number.isInteger(e.hour) && (e.time === undefined || /^\d\d:\d\d$/.test(e.time)) && (e.type in TYPES || e.type === "attack" || (e.type === "none" && e.what in NONE));
 
 /* Google Drive backup: the drive.file scope only sees files this app created. */
 const Drive = {
