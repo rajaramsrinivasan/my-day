@@ -122,3 +122,12 @@ section h2{background:transparent;color:var(--accent);border-bottom:3px solid va
 section .q>button[data-edit]{background:var(--tint)}
 section .q .go{background:var(--tint);color:var(--ink);border:3px solid var(--accent)}
 .change{color:var(--mut);font-size:16px}
+/* Coloured tiles on the off-white background: one colour per part of the day. */
+.Morning{--tile:#FAD7A8}.Day{--tile:#BFE0F5}.Evening{--tile:#E0CBEA}.Extra{--tile:#BCE9DD}
+section .q{background:var(--tile);border-color:var(--tile)}
+section .q.off{--tile:#F5C3BD;background:var(--tile);border-color:var(--tile);border-top-color:var(--accent)}
+section .q{border-top:6px solid var(--accent)}
+.title>span,section .q>button[data-edit],section .q .grid button:not(.go),section .q button.more{background:#fff}
+section .q .go{background:var(--accent);color:#fff;border-color:var(--accent)}
+.change{color:var(--ink)}
+.pad>.water-row{background:#D6EBF8;border-color:#D6EBF8}
