@@ -87,3 +87,4 @@ section .q>button[data-edit]{background:#fff}
 section .q.off{--tint:#4D291B}
 section .q .grid button:not(.go),section .q button.more,section .q>button[data-edit]{background:#22253F}
 }
+[data-complete]{width:100%;margin-top:12px}

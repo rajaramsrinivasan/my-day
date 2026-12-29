@@ -116,9 +116,9 @@ function dayView() {
   const l = on(day);
   const water = l.filter((e) => e.type === "water").reduce((n, e) => n + e.glasses, 0);
   return `<header><h1>${esc(nice(day))}</h1><div class="dates">${dates.map((d) =>
-    `<button data-day="${d}" aria-pressed="${d === day}" class="${on(d).length ? "has" : ""}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<br>${fromIso(d).getDate()}</button>`).join("")}</div>
+    `<button data-day="${d}" aria-pressed="${d === day}" class="${on(d).length ? "has" : ""}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<br>${fromIso(d).getDate()}${filled(d) === 100 ? " ✓" : ""}</button>`).join("")}</div>
     <label class="pick">Other date<input type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></label></header>
-  <div class="pad"><div class="card"><b>${day === today() ? "Today" : "This day"}: ${filled(day)}% filled</b>${bar(filled(day))}</div>
+  <div class="pad"><div class="card"><b>${filled(day) === 100 ? "✓ Day complete" : `${day === today() ? "Today" : "This day"}: ${filled(day)}% filled`}</b>${bar(filled(day))}${filled(day) === 100 ? "" : `<button class="primary" data-complete>Complete my day (${missing(day).length} left)</button>`}</div>
   <div class="card water-row"><b>Water: ${water} glass${water === 1 ? "" : "es"}</b><button data-water>+ 1 glass</button></div>
   ${PARTS.map(([part, items]) => `<section class="${part}"><h2>${ICONS[part]} ${part} · ${percent(l, items)}%</h2>${items.map((item, i) => card(l, part, item, i)).join("")}</section>`).join("")}
   <section class="Extra"><h2>${ICONS.Extra} Also, if you like</h2>${EXTRAS.map((item, i) => card(l, "Extra", item, i)).join("")}</section></div>`;
@@ -216,7 +216,7 @@ const FIELDS = {
   screen: (e) => select("kind", "What?", ["Phone screen", "Social media", "Laptop", "TV", "Movie"], e.kind) + minutes(e.minutes || 60),
   people: (e) => minutes(e.minutes),
   metime: (e) => minutes(e.minutes || 15),
-  sleep: (e) => input("bed", "Went to bed", e.bed || "22:30", 'type="time" required') + input("wake", "Woke up", e.wake || "06:00", 'type="time" required'),
+  sleep: (e) => input("bed", "Went to bed", e.bed || "", 'type="time" required') + input("wake", "Woke up", e.wake || "", 'type="time" required'),
   note: (e) => input("text", "Note", e.text ?? "", "required"),
   attack: (e) => select("what", "What are you feeling?", ["Head spinning", "Headache", "Not feeling right"], e.what) +
     select("start", "How did it start?", ["Room spinning", "Turning my head", "Getting up", "Lying down", "Light-headed", "Not sure"], e.start) +
@@ -227,6 +227,30 @@ const FIELDS = {
 };
 
 const sheet = $("#sheet");
+let guide = null; // titles skipped while completing a day
+const keyItems = () => PARTS.flatMap(([, items]) => items);
+const missing = (d) => keyItems().filter((i) => !answered(on(d), i));
+function nextStep() {
+  const left = missing(day).filter((i) => !guide.has(i.title));
+  if (!left.length) return finish();
+  const item = left[0];
+  form(item.type, { ...item.preset });
+  sheet.querySelector("h2").innerHTML = `${esc(item.title)}<br><small>${esc(nice(day))} · ${left.length} left</small>`;
+  const stop = sheet.querySelector("[data-close]");
+  stop.textContent = "Stop for now";
+  stop.insertAdjacentHTML("beforebegin", `${item.no ? `<button type="button" data-guidenone="${item.no}">None</button>` : ""}<button type="button" data-skip="${esc(item.title)}">Skip this one</button>`);
+}
+function finish() {
+  guide = null;
+  const left = missing(day);
+  const water = on(day).filter((e) => e.type === "water").reduce((n, e) => n + e.glasses, 0);
+  sheet.innerHTML = `<h2>${left.length ? "Saved for now" : "✓ Day complete"}</h2>
+    <p>${esc(nice(day))}: ${filled(day)}% filled. Water: ${water} glass${water === 1 ? "" : "es"}.</p>
+    ${left.length ? `<p>Still to fill: ${left.map((i) => esc(i.title)).join(", ")}.</p>` : "<p>Everything important is captured. Well done.</p>"}
+    <button type="button" class="primary" data-close>Done</button>`;
+  if (!sheet.open) sheet.showModal();
+}
+sheet.addEventListener("cancel", () => { guide = null; });
 function form(type, entry) {
   const e = entry || {};
   const now = new Date();
@@ -246,6 +270,9 @@ document.addEventListener("click", async (ev) => {
   const b = ev.target.closest("button");
   if (!b) return;
   const d = b.dataset;
+  if ("complete" in d) { guide = new Set(); return nextStep(); }
+  if (d.skip) { guide.add(d.skip); return nextStep(); }
+  if (d.guidenone) { add({ type: "none", what: d.guidenone, date: day, hour: 23 }); render(); return nextStep(); }
   if (d.tab) { tab = d.tab; if (tab === "day") day = today(); }
   else if (b.id === "attack") return form("attack");
   else if (d.day || d.open) { day = d.day || d.open; tab = "day"; }
@@ -258,7 +285,7 @@ document.addEventListener("click", async (ev) => {
     if (e.type !== "none") return form(e.type, e);
     if (!confirm("Remove this answer?")) return;
     Object.assign(e, { del: true, updated: Date.now() }); persist(); }
-  else if ("close" in d) return sheet.close();
+  else if ("close" in d) { guide = null; return sheet.close(); }
   else if (d.delete) {
     if (!confirm("Delete this entry?")) return;
     Object.assign(entries.find((x) => x.id === d.delete), { del: true, updated: Date.now() });
@@ -295,6 +322,7 @@ document.addEventListener("submit", (ev) => {
   const item = [...PARTS.flatMap(([, i]) => i), ...EXTRAS].find((i) => i.match({ ...data, type }));
   for (const x of on(old ? old.date : day)) if (x.type === "none" && item?.no === x.what) Object.assign(x, { del: true, updated: Date.now() });
   persist(); sheet.close(); render();
+  if (guide) nextStep();
 });
 document.addEventListener("change", async (ev) => {
   if (ev.target.id === "jump" && ev.target.value && ev.target.value <= today()) { day = ev.target.value; render(); }
