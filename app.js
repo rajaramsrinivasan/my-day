@@ -285,21 +285,42 @@ const FIELDS = {
 };
 
 const sheet = $("#sheet");
+let notice = ""; // what was just saved or skipped, shown on the next question
+// Each activity has its own name, picture and colour, so it is clear what is being filled.
+const LOOK = {
+  Sleep: ["😴", "Morning"], Breakfast: ["🍳", "Morning"], Medicine: ["💊", "Morning"], Water: ["💧", "Day"],
+  Lunch: ["🍛", "Day"], Snack: ["🍪", "Day"], Drink: ["🥤", "Day"], Dinner: ["🍲", "Evening"], Talking: ["🗣️", "Evening"],
+  "Me time": ["🧘", "Evening"], "Off moment": ["⚠️", "Off"], Exercise: ["🤸", "Extra"], Breathing: ["🌬️", "Extra"],
+  "Screen or TV": ["📱", "Extra"], "Head bath": ["🚿", "Extra"], Note: ["📝", "Extra"],
+};
+function nameOf(type, meal) {
+  if (type === "food") return meal || "Snack";
+  return { people: "Talking", phone: "Talking", attack: "Off moment", medicine: "Medicine" }[type] || TYPES[type];
+}
+let toastTimer;
+function toast(text) {
+  const t = $("#toast");
+  t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), 2500);
+}
 let guide = null; // titles skipped while completing a day
 const keyItems = () => PARTS.flatMap(([, items]) => items);
 const missing = (d) => keyItems().filter((i) => !answered(on(d), i));
 function nextStep() {
   const left = missing(day).filter((i) => !guide.has(i.title));
   if (!left.length) return finish();
-  const item = left[0];
+  const item = left[0], all = keyItems();
   form(item.type, { ...item.preset });
-  sheet.querySelector("h2").innerHTML = `${esc(item.title)}<br><small>${esc(nice(day))} · ${left.length} left</small>`;
+  sheet.querySelector(".head").insertAdjacentHTML("beforebegin", `${notice ? `<div class="notice" role="status">${esc(notice)}. Next:</div>` : ""}
+    <b>Question ${all.indexOf(item) + 1} of ${all.length}</b><div class="dots">${all.map((x) => `<i class="${x === item ? "now" : answered(on(day), x) ? "done" : ""}"></i>`).join("")}</div>`);
+  notice = "";
   const stop = sheet.querySelector("[data-close]");
   stop.textContent = "Stop for now";
   stop.insertAdjacentHTML("beforebegin", `${item.no ? `<button type="button" data-guidenone="${item.no}">None</button>` : ""}<button type="button" data-skip="${esc(item.title)}">Skip this one</button>`);
 }
 function finish() {
-  guide = null;
+  guide = null; notice = ""; sheet.className = "";
   const left = missing(day);
   const water = on(day).filter((e) => e.type === "water").reduce((n, e) => n + e.glasses, 0);
   sheet.innerHTML = `<h2>${left.length ? "Saved for now" : "✓ Day complete"}</h2>
@@ -316,11 +337,20 @@ function form(type, entry) {
   const time = e.id ? clock(e) : type === "attack" && day === today() ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : "";
   const hint = type === "food" && e.text ? `<div class="card food">Rough guess. Protein food: ${PROTEIN.test(e.text) ? "yes" : "not seen"}. Dairy: ${DAIRY.test(e.text) ? "yes" : "not seen"}.</div>` : "";
   const talk = type === "people" || type === "phone" ? select("kind", "How?", ["In person", "On the phone"], type === "phone" ? "On the phone" : "In person") : "";
-  sheet.innerHTML = `<h2>${type === "attack" ? "Off moment" : talk ? "Talking" : TYPES[type]}, ${esc(nice(e.date || day))}</h2><form method="dialog" data-kind="${type}" data-id="${e.id || ""}">
-    ${type === "sleep" ? "" : input("time", "What time?", time, 'type="time" required')}
-    ${talk}${FIELDS[type](e)}${hint}<button class="primary">Save</button>
+  const name = nameOf(type, e.meal), [icon, part] = LOOK[name];
+  const word = name.toLowerCase();
+  let fields = FIELDS[type](e);
+  // Opened from a meal card: the meal is already known, so do not ask again.
+  if (type === "food" && e.meal && !e.id) fields = `<input type="hidden" name="meal" value="${esc(e.meal)}">` +
+    input("text", `What did you have for ${word}?`, "", 'required placeholder="Egg, 2 idli"') + select("portion", "How much?", ["Small", "Normal", "Large"], "Normal");
+  const ask = type === "attack" ? "What time did it happen?" : `What time was ${type === "food" ? word : "it"}?`;
+  sheet.className = part;
+  sheet.innerHTML = `<div class="head"><span aria-hidden="true">${icon}</span><div><h2>${esc(name)}</h2><small>${part === "Extra" || part === "Off" ? "" : part + " · "}${esc(nice(e.date || day))}</small></div></div><form method="dialog" data-kind="${type}" data-id="${e.id || ""}">
+    ${type === "sleep" ? "" : input("time", ask, time, 'type="time" required')}
+    ${talk}${fields}${hint}<button class="primary">Save ${esc(word)}</button>
     ${e.id ? `<button type="button" class="danger" data-delete="${e.id}">Delete</button>` : ""}<button type="button" data-close>Cancel</button></form>`;
   if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0;
 }
 
 /* Events */
@@ -328,9 +358,9 @@ document.addEventListener("click", async (ev) => {
   const b = ev.target.closest("button");
   if (!b) return;
   const d = b.dataset;
-  if ("complete" in d) { guide = new Set(); return nextStep(); }
-  if (d.skip) { guide.add(d.skip); return nextStep(); }
-  if (d.guidenone) { add({ type: "none", what: d.guidenone, date: day, hour: 23 }); render(); return nextStep(); }
+  if ("complete" in d) { guide = new Set(); notice = ""; return nextStep(); }
+  if (d.skip) { guide.add(d.skip); notice = `Skipped ${sheet.querySelector(".head h2").textContent.toLowerCase()}`; return nextStep(); }
+  if (d.guidenone) { notice = `✓ ${NONE[d.guidenone]}`; add({ type: "none", what: d.guidenone, date: day, hour: 23 }); render(); return nextStep(); }
   if (d.mood) { setMood(d.mood); return render(); }
   if (d.layout) { layout = d.layout; return render(); }
   if (d.tab) { tab = d.tab; if (tab === "day") day = today(); }
@@ -382,7 +412,8 @@ document.addEventListener("submit", (ev) => {
   const item = [...PARTS.flatMap(([, i]) => i), ...EXTRAS].find((i) => i.match({ ...data, type }));
   for (const x of on(old ? old.date : day)) if (x.type === "none" && item?.no === x.what) Object.assign(x, { del: true, updated: Date.now() });
   persist(); sheet.close(); render();
-  if (guide) nextStep();
+  const done = `✓ ${nameOf(type, data.meal)} saved`;
+  if (guide) { notice = done; nextStep(); } else toast(done);
 });
 document.addEventListener("change", async (ev) => {
   if (ev.target.id === "jump" && ev.target.value && ev.target.value <= today()) { day = ev.target.value; render(); }
