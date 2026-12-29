@@ -1,4 +1,4 @@
-:root{--ink:#1E2140;--bg:#F5F6FA;--main:#3949AB;--warn:#A6461F;--mut:#514A70}
+:root{--ink:#1E2140;--bg:#FBF5EC;--main:#3949AB;--warn:#A6461F;--mut:#514A70}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.4 system-ui,sans-serif;padding-bottom:110px}
 main{max-width:520px;margin:0 auto}
@@ -88,3 +88,15 @@ section .q.off{--tint:#4D291B}
 section .q .grid button:not(.go),section .q button.more,section .q>button[data-edit]{background:#22253F}
 }
 [data-complete]{width:100%;margin-top:12px}
+.hello{font-size:20px}
+.faces{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px}
+.faces button{padding:4px 0;font-size:16px;min-height:76px}.faces span{display:block;font-size:32px}
+.line{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.line li{border-left:4px solid var(--main);padding-left:12px}
+.line button{display:block;width:100%;text-align:left;overflow-wrap:anywhere}
+.line .gap{border-left-style:dashed;color:var(--warn);font-weight:700}
+.ticks{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px;text-align:center;font-size:16px}
+.ticks i{display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0 auto 4px;border-radius:50%;border:3px solid var(--main);font-style:normal}
+.ticks .done i{background:var(--main);color:#fff}
+.row{display:grid;grid-template-columns:68px 1fr 104px;gap:8px;align-items:center;font-size:17px}.row>span:last-child{text-align:right}
+@media (prefers-color-scheme:dark){.ticks .done i{background:#4F5FD0}}

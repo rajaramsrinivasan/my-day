@@ -11,7 +11,7 @@ const hourName = (h) => `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`;
 
 const TYPES = {
   food: "Food or drink", water: "Water", medicine: "Medicine", exercise: "Exercise", breathing: "Breathing",
-  shower: "Head bath", phone: "Phone talk", screen: "Screen or TV", people: "Talking in person", metime: "Me time", sleep: "Sleep", note: "Note",
+  shower: "Head bath", phone: "Phone talk", screen: "Screen or TV", people: "Talking in person", metime: "Me time", sleep: "Sleep", note: "Note", mood: "Feeling",
 };
 const DAIRY = /milk|curd|paneer|cheese|butter|ghee|yog(h)?urt|lassi|payasam/i;
 const PROTEIN = /egg|fish|chicken|mutton|meat|dal|dhal|sambar|paneer|curd|milk|bean|chickpea|chana|sprout|soya|tofu|nut|idli|dosa/i;
@@ -90,6 +90,7 @@ function label(e) {
     case "sleep": return `Woke up. Slept ${dur(minutesSlept(e))} (${e.bed} to ${e.wake})`;
     case "attack": return `${e.what === "Head spinning" ? "Head spinning (vertigo)" : e.what === "Headache" ? "Headache (migraine)" : e.what}, ${e.severity.toLowerCase()}. ${e.start}. Vomiting: ${e.vomit.toLowerCase()}${e.text ? ". " + e.text : ""}`;
     case "none": return NONE[e.what];
+    case "mood": return `Feeling: ${e.what}`;
     default: return e.text;
   }
 }
@@ -102,6 +103,38 @@ function render() {
 }
 
 const ICONS = { Morning: "🌅", Day: "☀️", Evening: "🌙", Extra: "➕" };
+let layout = "fill";
+const FACES = [["Great", "😄"], ["Good", "🙂"], ["Okay", "😐"], ["Low", "😔"], ["Bad", "😣"]];
+function greeting() {
+  if (day !== today()) return "Looking back";
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+function feelingCard(l) {
+  const mood = l.find((e) => e.type === "mood")?.what;
+  return `<div class="card"><b>${day === today() ? "How are you feeling?" : "How did you feel?"}</b><div class="faces">${FACES.map(([name, face]) =>
+    `<button data-mood="${name}" aria-pressed="${mood === name}"><span aria-hidden="true">${face}</span>${name}</button>`).join("")}</div></div>`;
+}
+function setMood(what) {
+  const old = on(day).find((e) => e.type === "mood");
+  const h = day === today() ? new Date().getHours() : 12;
+  const m = day === today() ? new Date().getMinutes() : 0;
+  if (!old) return add({ type: "mood", what, date: day, hour: h, time: `${pad(h)}:${pad(m)}` });
+  Object.assign(old, { what, updated: Date.now() }); persist();
+}
+function timeline(l) {
+  const rows = l.filter((e) => !["water", "none", "mood"].includes(e.type));
+  if (!rows.length) return `<div class="card">Nothing added yet.</div>`;
+  let ate = null;
+  return `<ol class="line">${rows.map((e) => {
+    let gap = "";
+    if (e.type === "food" && MEALS.includes(e.meal)) {
+      if (ate !== null && mins(clock(e)) - ate > 300) gap = `<li class="gap">${dur(mins(clock(e)) - ate)} between meals</li>`;
+      ate = mins(clock(e));
+    }
+    return `${gap}<li><b>${at(e)}</b><button class="${e.type}" data-edit="${e.id}">${esc(label(e))}</button></li>`;
+  }).join("")}</ol>`;
+}
 function card(l, part, item, i) {
   const mine = l.filter((e) => item.match(e) || (e.type === "none" && e.what === item.no));
   const add = `data-ask="${part}:${i}"`;
@@ -115,13 +148,15 @@ function dayView() {
   for (let i = -14; i <= 3; i++) { const d = fromIso(day); d.setDate(d.getDate() + i); if (iso(d) <= today()) dates.push(iso(d)); }
   const l = on(day);
   const water = l.filter((e) => e.type === "water").reduce((n, e) => n + e.glasses, 0);
-  return `<header><h1>${esc(nice(day))}</h1><div class="dates">${dates.map((d) =>
+  return `<header><div class="hello">${greeting()}</div><h1>${esc(nice(day))}</h1><div class="dates">${dates.map((d) =>
     `<button data-day="${d}" aria-pressed="${d === day}" class="${on(d).length ? "has" : ""}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<br>${fromIso(d).getDate()}${filled(d) === 100 ? " ✓" : ""}</button>`).join("")}</div>
     <label class="pick">Other date<input type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></label></header>
   <div class="pad"><div class="card"><b>${filled(day) === 100 ? "✓ Day complete" : `${day === today() ? "Today" : "This day"}: ${filled(day)}% filled`}</b>${bar(filled(day))}${filled(day) === 100 ? "" : `<button class="primary" data-complete>Complete my day (${missing(day).length} left)</button>`}</div>
+  ${feelingCard(l)}
   <div class="card water-row"><b>Water: ${water} glass${water === 1 ? "" : "es"}</b><button data-water>+ 1 glass</button></div>
-  ${PARTS.map(([part, items]) => `<section class="${part}"><h2>${ICONS[part]} ${part} · ${percent(l, items)}%</h2>${items.map((item, i) => card(l, part, item, i)).join("")}</section>`).join("")}
-  <section class="Extra"><h2>${ICONS.Extra} Also, if you like</h2>${EXTRAS.map((item, i) => card(l, "Extra", item, i)).join("")}</section></div>`;
+  <div class="grid">${[["fill", "Fill in"], ["time", "Timeline"]].map(([v, t]) => `<button data-layout="${v}" aria-pressed="${layout === v}">${t}</button>`).join("")}</div>
+  ${layout === "time" ? timeline(l) : `${PARTS.map(([part, items]) => `<section class="${part}"><h2>${ICONS[part]} ${part} · ${percent(l, items)}%</h2>${items.map((item, i) => card(l, part, item, i)).join("")}</section>`).join("")}
+  <section class="Extra"><h2>${ICONS.Extra} Also, if you like</h2>${EXTRAS.map((item, i) => card(l, "Extra", item, i)).join("")}</section>`}</div>`;
 }
 
 function historyView() {
@@ -155,10 +190,33 @@ const CLUES = [
   ["Talking over 2 hours", (l) => l.filter((e) => e.type === "phone" || e.type === "people").reduce((n, e) => n + e.minutes, 0) > 120],
   ["No me time", (l) => l.some((e) => e.type === "metime") ? false : l.some((e) => e.type === "none" && e.what === "metime") ? true : null],
   ["Slept less than 6 hours", (l) => { const s = l.filter((e) => e.type === "sleep"); return s.length ? s.reduce((n, e) => n + minutesSlept(e), 0) < 360 : null; }],
+  ["Felt low or bad", (l) => { const m = l.find((e) => e.type === "mood"); return m ? ["Low", "Bad"].includes(m.what) : null; }],
   ["Head bath", (l) => l.some((e) => e.type === "shower")],
   ["Screen or TV over 3 hours", (l) => l.filter((e) => e.type === "screen").reduce((n, e) => n + e.minutes, 0) > 180],
   ["Had dairy", (l) => { const f = l.filter((e) => e.type === "food"); return f.length ? f.some((e) => DAIRY.test(e.text)) : null; }],
 ];
+function week() {
+  const dates = [];
+  for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); dates.push(iso(d)); }
+  const wd = (d) => fromIso(d).toLocaleDateString("en-IN", { weekday: "short" });
+  const ticks = `<div class="card"><b>Last 7 days, completed</b><div class="ticks">${dates.map((d) => {
+    const done = filled(d) === 100;
+    return `<span class="${done ? "done" : ""}" aria-label="${esc(nice(d))}: ${done ? "complete" : "not complete"}"><i>${done ? "✓" : ""}</i>${wd(d)}</span>`;
+  }).join("")}</div></div>`;
+  const chart = (title, types, none, value) => {
+    const vals = dates.map((d) => {
+      const l = on(d), hit = l.filter((e) => types.includes(e.type));
+      if (hit.length) return hit.reduce((n, e) => n + value(e), 0);
+      return l.some((e) => e.type === "none" && e.what === none) ? 0 : null;
+    });
+    const top = Math.max(60, ...vals.filter((v) => v !== null));
+    return `<div class="card"><b>${title}</b>${dates.map((d, i) => `<div class="row"><span>${wd(d)}${on(d).some((e) => e.type === "attack") ? " ⚠️" : ""}</span>
+      <span class="bar"><span style="width:${vals[i] === null ? 0 : (100 * vals[i]) / top}%"></span></span>
+      <span>${vals[i] === null ? "–" : vals[i] ? dur(vals[i]) : "None"}</span></div>`).join("")}</div>`;
+  };
+  return ticks + chart("Sleep", ["sleep"], null, minutesSlept) + chart("Talking", ["phone", "people"], "talk", (e) => e.minutes) +
+    chart("Me time", ["metime"], "metime", (e) => e.minutes) + `<div class="small">⚠️ marks a day with an off moment. A dash means not filled.</div>`;
+}
 function trendsView() {
   const days = [...new Set(live().map((e) => e.date))];
   const bad = [], good = [];
@@ -170,7 +228,7 @@ function trendsView() {
   const rate = (set, test) => { const r = set.map(test).filter((x) => x !== null); return `${r.filter(Boolean).length} of ${r.length}`; };
   const body = bad.length < 3 ? `<div class="card">Clues appear after 3 days with an off moment. So far: ${bad.length}.</div>` :
     CLUES.map(([name, test]) => `<div class="card"><b>${name}</b><br>Off-moment days: <span class="big">${rate(bad, test)}</span><br>Other days: ${rate(good, test)}</div>`).join("");
-  return `<header><h1>Possible causes</h1></header><div class="pad">${body}<div class="small">These are clues to discuss with a doctor, not a diagnosis.</div></div>`;
+  return `<header><h1>Trends</h1></header><div class="pad">${week()}<h2>Possible causes</h2>${body}<div class="small">These are clues to discuss with a doctor, not a diagnosis.</div></div>`;
 }
 
 function reportDays() {
@@ -273,6 +331,8 @@ document.addEventListener("click", async (ev) => {
   if ("complete" in d) { guide = new Set(); return nextStep(); }
   if (d.skip) { guide.add(d.skip); return nextStep(); }
   if (d.guidenone) { add({ type: "none", what: d.guidenone, date: day, hour: 23 }); render(); return nextStep(); }
+  if (d.mood) { setMood(d.mood); return render(); }
+  if (d.layout) { layout = d.layout; return render(); }
   if (d.tab) { tab = d.tab; if (tab === "day") day = today(); }
   else if (b.id === "attack") return form("attack");
   else if (d.day || d.open) { day = d.day || d.open; tab = "day"; }
