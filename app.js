@@ -151,7 +151,7 @@ function progress(l) {
 function card(l, part, item, i) {
   const mine = l.filter((e) => item.match(e) || (e.type === "none" && e.what === item.no));
   const add = `data-ask="${part}:${i}"`;
-  return `<div class="card q${item.type === "attack" ? " off" : ""}${part !== "Extra" && !mine.length ? " todo" : ""}">${part === "Extra" ? "" : `<i class="mark">${mine.length ? "✓ Done" : "● To fill"}</i>`}<b>${item.title}</b>
+  return `<div class="card q${item.type === "attack" ? " off" : ""}${part !== "Extra" && !mine.length ? " todo" : ""}">${part === "Extra" ? "" : `<i class="mark">${mine.length ? "✓ Done" : "● To fill"}</i>`}<div class="title"><span aria-hidden="true">${LOOK[nameOf(item.type, item.preset.meal)][0]}</span><b>${item.title}</b></div>
     ${mine.map((e) => `<button class="${e.type}" data-edit="${e.id}">${e.type === "none" ? "" : `<b>${at(e)}</b> `}${esc(label(e))}</button>`).join("")}
     ${mine.length ? (item.once ? `<small class="change">Tap it to change</small>` : `<button class="more" ${add}>+ Add another</button>`) :
       `<div class="grid"><button class="go ${item.no ? "" : "wide"}" ${add}>+ Add</button>${item.no ? `<button data-none="${item.no}">None</button>` : ""}</div>`}</div>`;

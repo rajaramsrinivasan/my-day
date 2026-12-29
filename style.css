@@ -1,4 +1,4 @@
-:root{--ink:#1E2140;--bg:#ECF0F1;--main:#2C3E50;--warn:#C0392B;--mut:#514A70}
+:root{--ink:#1E2140;--bg:#F7F6F2;--main:#2C3E50;--warn:#C0392B;--mut:#514A70}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.4 system-ui,sans-serif;padding-bottom:110px}
 main{max-width:520px;margin:0 auto}
@@ -50,28 +50,13 @@ table{width:100%;border-collapse:collapse;font-size:16px}td,th{border:1px solid 
 .water-row{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#E2EDF7}
 .water-row button{background:var(--main);color:#fff}
 .hour button.add{min-height:48px;border-color:#DADCEB}
-/* Our own dark colours, so a phone in dark mode does not flatten the design. */
-:root{color-scheme:light dark}
-@media (prefers-color-scheme:dark){
-:root{--ink:#F1F2FA;--bg:#14162A;--mut:#B9BBD8;--warn:#C0392B}
-header{background:#2C3E50}
-button,input,select,textarea,.card,nav{background:#22253F;color:var(--ink)}
-.food{background:#4A3F22}.medicine{background:#4A2B38}.exercise,.breathing{background:#1F4339}
-.water,.screen,.phone,.shower,.water-row{background:#1F3A57}.people,.sleep,.note,.none,nav button[aria-pressed=true],button[aria-pressed=true]{background:#343864}
-.attack{background:#55301F}.hour button.add{background:transparent;border-color:#383C63}
-.bar{background:#383C63}.bar>span{background:#3498DB}
-button.primary,.water-row button,nav .plus,.cal button.bad{color:#fff}
-button.primary,.water-row button{background:#2980B9}
-nav .plus,.cal button.bad{background:var(--warn)}
-.dates button{background:transparent;color:#fff}.dates button[aria-pressed=true]{background:#F1C40F;color:#1E2140}
-button.danger,.big{color:#FFB08F}.part button,nav button[aria-pressed=true]{color:#C3CAFF}
-@media print{:root{--ink:#000;--mut:#333}}
-}
+:root{color-scheme:light}
+
 @media print{body,.card{background:#fff!important;color:#000!important}}
 .q{display:flex;flex-direction:column;gap:8px}.q>button{text-align:left;width:100%}
 .q .go{background:var(--main);color:#fff}.q .grid button:not(.go){border-color:#DADCEB}.q button.more{min-height:48px;background:transparent;border-color:#DADCEB}
 .food,.q>.food{background:#F6EEDC}.medicine{background:#F4E6EB}.phone,.people,.metime,.q>.none{background:#E8E9F6}.attack{background:#F8E4DA}.exercise,.breathing{background:#E0F0EA}.screen,.shower{background:#E2EDF7}
-@media (prefers-color-scheme:dark){.food,.q>.food{background:#4A3F22}.medicine{background:#4A2B38}.phone,.people,.metime,.q>.none{background:#343864}.attack{background:#55301F}.exercise,.breathing{background:#1F4339}.screen,.shower{background:#1F3A57}.q .go{background:#2980B9}.q .grid button:not(.go),.q button.more{border-color:#474C7A;background:transparent}}
+
 /* One colour for each part of the day. */
 section{display:flex;flex-direction:column;gap:10px}
 section h2{margin:12px 0 0;padding:10px 16px;border-radius:999px;background:var(--accent);color:#fff}
@@ -82,11 +67,7 @@ section .q.off{--tint:#FCE1D6;--accent:#C0392B}
 section .q .go{background:var(--accent);color:#fff}
 section .q .grid button:not(.go),section .q button.more{background:#fff;border-color:var(--accent);color:var(--ink)}
 section .q>button[data-edit]{background:#fff}
-@media (prefers-color-scheme:dark){
-.Morning{--tint:#3D3118}.Day{--tint:#17324D}.Evening{--tint:#30265A}.Extra{--tint:#173B30}
-section .q.off{--tint:#4D291B}
-section .q .grid button:not(.go),section .q button.more,section .q>button[data-edit]{background:#22253F}
-}
+
 [data-complete]{width:100%;margin-top:12px}
 .hello{font-size:20px}
 .faces{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px}
@@ -99,7 +80,7 @@ section .q .grid button:not(.go),section .q button.more,section .q>button[data-e
 .ticks i{display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0 auto 4px;border-radius:50%;border:3px solid var(--main);font-style:normal}
 .ticks .done i{background:var(--main);color:#fff}
 .row{display:grid;grid-template-columns:68px 1fr 104px;gap:8px;align-items:center;font-size:17px}.row>span:last-child{text-align:right}
-@media (prefers-color-scheme:dark){.ticks .done i{background:#2980B9}}
+
 /* One activity at a time, filling the screen. */
 dialog{height:100%;height:100dvh;max-height:100dvh;border-radius:0}
 .Off{--tint:#FCE1D6;--accent:#C0392B}
@@ -112,12 +93,12 @@ dialog input,dialog select{border-color:var(--accent,var(--main))}
 .dots i.done{background:var(--accent)}.dots i.now{background:var(--ink)}
 .notice{background:#16A085;color:#fff;border-radius:14px;padding:10px 14px;margin-bottom:10px;font-weight:700}
 #toast{position:fixed;left:16px;right:16px;bottom:120px;max-width:488px;margin:auto;background:#16A085;color:#fff;border-radius:16px;padding:14px;text-align:center;font-weight:700;z-index:5}
-@media (prefers-color-scheme:dark){.Off{--tint:#4D291B}.dots i{background:#fff3}.dots i.done{background:#3498DB}.dots i.now{background:#fff}}
+
 @media print{#toast{display:none}}
 /* Flat UI palette accents */
 .bar>span{background:#16A085}.ticks i{border-color:#16A085}.ticks .done i{background:#16A085}
 .line li{border-left-color:#3498DB}
-@media (prefers-color-scheme:dark){:root{--main:#3498DB}header{background:#2C3E50}.bar>span,.ticks .done i{background:#1ABC9C}}
+
 /* Progress stays on screen while scrolling. */
 header{text-align:center}
 .dates button:disabled{opacity:.4}
@@ -129,5 +110,15 @@ header{text-align:center}
 section{scroll-margin-top:150px}
 .mark{align-self:flex-start;font-style:normal;font-weight:700;font-size:16px;border-radius:999px;padding:2px 12px;background:#16A085;color:#fff}
 .q.todo .mark{background:#fff;color:#1E2140;border:2px solid var(--accent)}
-@media (prefers-color-scheme:dark){.sticky{background:#22253F}.sticky .todo{background:#3D3118}.sticky .done{background:#173B30}.q.todo .mark{background:#22253F;color:#F1F2FA}}
+
 @media print{.sticky{display:none}}
+/* Each activity is its own white block, with room around it. */
+.pad{gap:16px}section{gap:18px}
+.pad>.card,.q,section .q,section .q.off{background:#fff;border:1px solid #E3E1DA;border-radius:20px;box-shadow:0 3px 10px #0000000f}
+section .q,section .q.off{border-top:6px solid var(--accent);padding:16px;gap:12px}
+section h2{background:transparent;color:var(--accent);border-bottom:3px solid var(--accent);border-radius:0;padding:4px 4px 8px;margin-top:18px}
+.title{display:flex;align-items:center;gap:12px}
+.title>span{flex:none;width:52px;height:52px;border-radius:16px;background:var(--tint);display:flex;align-items:center;justify-content:center;font-size:28px}
+section .q>button[data-edit]{background:var(--tint)}
+section .q .go{background:var(--tint);color:var(--ink);border:3px solid var(--accent)}
+.change{color:var(--mut);font-size:16px}
