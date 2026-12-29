@@ -105,8 +105,8 @@ function dayView() {
   const water = list.filter((e) => e.type === "water").reduce((n, e) => n + e.glasses, 0);
   return `<header><h1>${esc(nice(day))}</h1><div class="dates">${dates.map((d) =>
     `<button data-day="${d}" aria-pressed="${d === day}" class="${on(d).length ? "has" : ""}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<br>${fromIso(d).getDate()}</button>`).join("")}</div>
-    <input class="pick" type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></header>
-  <div class="pad"><button class="progress" data-progress>${day === today() ? "Today" : "This day"}: ${filled(day)}% filled${bar(filled(day))}</button><div class="card water"><b>Water: ${water} glass${water === 1 ? "" : "es"}</b> <button data-water>+ 1 glass</button></div>
+    <label class="pick">Other date<input type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></label></header>
+  <div class="pad"><button class="progress" data-progress>${day === today() ? "Today" : "This day"}: ${filled(day)}% filled${bar(filled(day))}</button><div class="card water-row"><b>Water: ${water} glass${water === 1 ? "" : "es"}</b><button data-water>+ 1 glass</button></div>
   ${hours.map((h) => `<div class="hour"><b>${hourName(h)}</b><div>${list.filter((e) => e.hour === h).map((e) =>
     `<button class="${e.type}" data-edit="${e.id}">${esc(label(e))}</button>`).join("")}
     <button class="add" data-add="${h}" aria-label="Add at ${hourName(h)}">+ Add</button></div></div>`).join("")}</div>`;

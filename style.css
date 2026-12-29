@@ -16,7 +16,9 @@ label{font-weight:700;display:block;margin-top:6px}
 .dates button{flex:none;width:58px;height:78px;border-radius:29px;background:transparent;color:#fff}
 .dates button.has{text-decoration:underline}
 .dates button[aria-pressed=true]{background:#F6D77A;color:var(--ink);border-color:transparent}
-.pick{background:#fff;color:var(--ink);margin-top:8px;min-height:52px}
+.pick{position:relative;display:inline-block;margin:8px 4px 0;padding:8px 18px;border:2px solid #fff;border-radius:999px;font-size:18px}
+.pick input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;-webkit-appearance:none;appearance:none}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;display:block}
 .hour{display:flex;gap:10px;align-items:flex-start}
 .hour>b{width:66px;flex:none;padding-top:16px}
 .hour>div{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -45,3 +47,24 @@ table{width:100%;border-collapse:collapse;font-size:16px}td,th{border:1px solid 
 .bar>span{display:block;height:100%;background:var(--main)}
 .progress{text-align:left;width:100%}.part{margin-bottom:10px}.part .grid{margin-top:8px}.wide{grid-column:1/-1}.none{background:#E8E9F6}
 .part button{border-color:var(--main);color:var(--main)}
+.water-row{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#E2EDF7}
+.water-row button{background:var(--main);color:#fff}
+.hour button.add{min-height:48px;border-color:#DADCEB}
+/* Our own dark colours, so a phone in dark mode does not flatten the design. */
+:root{color-scheme:light dark}
+@media (prefers-color-scheme:dark){
+:root{--ink:#F1F2FA;--bg:#14162A;--mut:#B9BBD8;--warn:#B4512A}
+header{background:#343F96}
+button,input,select,textarea,.card,nav{background:#22253F;color:var(--ink)}
+.food{background:#4A3F22}.medicine{background:#4A2B38}.exercise,.breathing{background:#1F4339}
+.water,.screen,.phone,.shower,.water-row{background:#1F3A57}.people,.sleep,.note,.none,nav button[aria-pressed=true],button[aria-pressed=true]{background:#343864}
+.attack{background:#55301F}.hour button.add{background:transparent;border-color:#383C63}
+.bar{background:#383C63}.bar>span{background:#8C9BFF}
+button.primary,.water-row button,nav .plus,.cal button.bad{color:#fff}
+button.primary,.water-row button{background:#4F5FD0}
+nav .plus,.cal button.bad{background:var(--warn)}
+.dates button{background:transparent;color:#fff}.dates button[aria-pressed=true]{background:#F6D77A;color:#1E2140}
+button.danger,.big{color:#FFB08F}.part button,nav button[aria-pressed=true]{color:#C3CAFF}
+@media print{:root{--ink:#000;--mut:#333}}
+}
+@media print{body,.card{background:#fff!important;color:#000!important}}
