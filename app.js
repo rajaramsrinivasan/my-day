@@ -47,10 +47,8 @@ const percent = (l, items) => Math.round((100 * items.filter((i) => answered(l, 
 const filled = (d) => percent(on(d), PARTS.flatMap(([, items]) => items));
 const bar = (pct) => `<span class="bar"><span style="width:${pct}%"></span></span>`;
 const clock = (e) => e.time || `${pad(e.hour)}:00`;
-const at = (e) => {
-  const [h, m] = clock(e).split(":").map(Number);
-  return `${h % 12 || 12}:${pad(m)} ${h < 12 ? "am" : "pm"}`;
-};
+const ampm = (t) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${pad(m)} ${h < 12 ? "am" : "pm"}`; };
+const at = (e) => ampm(clock(e));
 const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
 let entries = load();
@@ -88,7 +86,7 @@ function label(e) {
     case "screen": return `${e.kind}, ${dur(e.minutes)}`;
     case "people": return `Talking in person, ${dur(e.minutes)}`;
     case "metime": return `Me time, ${dur(e.minutes)}`;
-    case "sleep": return `Woke up. Slept ${dur(minutesSlept(e))} (${e.bed} to ${e.wake})`;
+    case "sleep": return `Woke up. Slept ${dur(minutesSlept(e))} (${ampm(e.bed)} to ${ampm(e.wake)})`;
     case "attack": return `${e.what === "Head spinning" ? "Head spinning (vertigo)" : e.what === "Headache" ? "Headache (migraine)" : e.what}, ${e.severity.toLowerCase()}. ${e.start}. Vomiting: ${e.vomit.toLowerCase()}${e.text ? ". " + e.text : ""}`;
     case "none": return NONE[e.what];
     case "mood": return `Feeling: ${e.what}`;
@@ -104,8 +102,6 @@ function render() {
   if (on_) { const s = on_.parentElement; s.scrollLeft += on_.getBoundingClientRect().left + on_.offsetWidth / 2 - s.getBoundingClientRect().left - s.clientWidth / 2; }
 }
 
-const ICONS = { Morning: "🌅", Day: "☀️", Evening: "🌙", Extra: "➕" };
-let layout = "fill";
 const FACES = [["Great", "😄"], ["Good", "🙂"], ["Okay", "😐"], ["Low", "😔"], ["Bad", "😣"]];
 function greeting() {
   if (day !== today()) return "Looking back";
@@ -125,7 +121,7 @@ function setMood(what) {
   Object.assign(old, { what, updated: Date.now() }); persist();
 }
 function timeline(l) {
-  const rows = l.filter((e) => !["water", "none", "mood"].includes(e.type));
+  const rows = l.filter((e) => !["water", "mood"].includes(e.type));
   if (!rows.length) return `<div class="card">Nothing added yet.</div>`;
   let ate = null;
   return `<ol class="line">${rows.map((e) => {
@@ -134,42 +130,65 @@ function timeline(l) {
       if (ate !== null && mins(clock(e)) - ate > 300) gap = `<li class="gap">${dur(mins(clock(e)) - ate)} between meals</li>`;
       ate = mins(clock(e));
     }
-    return `${gap}<li><b>${at(e)}</b><button class="${e.type}" data-edit="${e.id}">${esc(label(e))}</button></li>`;
+    return `${gap}<li><b>${e.type === "none" ? "" : at(e)}</b><button class="${e.type}" data-edit="${e.id}">${esc(label(e))}</button></li>`;
   }).join("")}</ol>`;
 }
-const left = (l, items) => {
-  const n = items.filter((x) => !answered(l, x)).length;
-  return n ? `${n} to fill` : "✓ Done";
-};
-function progress(l) {
-  return `<div class="sticky"><b>${filled(day) === 100 ? "✓ Day complete" : `${filled(day)}% filled`}</b>${bar(filled(day))}
-    <div class="three">${PARTS.map(([part, items]) => {
-      const n = items.filter((x) => !answered(l, x)).length;
-      return `<button data-jump="${part}" class="${n ? "todo" : "done"}">${part}<small>${n ? `● ${n} left` : "✓ Done"}</small></button>`;
-    }).join("")}</div></div>`;
+const icon = (n) => window.ICON_SVG[n];
+const keyItems = () => PARTS.flatMap(([, items]) => items);
+const GROUPS = () => [...PARTS, ["Extra", EXTRAS]];
+const itemAt = (key) => { const [p, i] = key.split(":"); return GROUPS().find(([x]) => x === p)[1][Number(i)]; };
+const mineOf = (l, item) => l.filter((e) => item.match(e) || (e.type === "none" && e.what === item.no));
+const PATH = [["Morning:0", "Sleep", "Sleep"], ["Morning:1", "Breakfast", "Breakfast"], ["Morning:2", "Medicine", "Medicines"], ["Day:0", "Lunch", "Lunch"], ["Evening:0", "Dinner", "Dinner"]];
+const ALSO = [["Day:1", "Snack", "Snacks"], ["Evening:1", "Talking", "Talking"], ["Evening:2", "Me time", "Me time"], ["Evening:3", "Off moment", "Off moment"],
+  ["Extra:0", "Exercise", "Exercise"], ["Extra:1", "Screen or TV", "Screen"], ["Extra:2", "Head bath", "Head bath"], ["Extra:3", "Note", "Note"]];
+const NEXT = ["How did you sleep?", "What did you eat for breakfast?", "Did you take your medicines?", "What did you eat for lunch?", "Any snacks or munching?",
+  "What did you eat for dinner?", "Did you talk for a long time?", "Any quiet time for yourself?", "Any off moment today?"];
+let later = [];
+function sunPath(l, next) {
+  const P0 = [30, 150], P1 = [179, -50], P2 = [328, 150];
+  const pt = (t, k) => (1 - t) ** 2 * P0[k] + 2 * (1 - t) * t * P1[k] + t * t * P2[k];
+  return `<div class="path"><svg class="curve" viewBox="0 0 358 196" preserveAspectRatio="none" aria-hidden="true"><path d="M30 150 Q179 -50 328 150"/></svg>${PATH.map(([key, look, name], i) => {
+    const t = [0.03, 0.25, 0.5, 0.75, 0.97][i], item = itemAt(key), mine = mineOf(l, item), e = mine[0];
+    const text = !e ? name : e.type === "none" ? "None" : (e.type === "sleep" ? ampm(e.wake) : at(e)).replace(/ [ap]m$/, "");
+    return `<button class="node${e ? " done" : ""}${item === next ? " next" : ""}" style="left:${pt(t, 0) / 3.58}%;top:${pt(t, 1)}px" data-row="${key}" aria-label="${name}${e ? ", filled, " + text : ", not filled"}"><i>${icon(LOOK[look][0])}</i>${text}</button>`;
+  }).join("")}</div>`;
 }
-function card(l, part, item, i) {
-  const mine = l.filter((e) => item.match(e) || (e.type === "none" && e.what === item.no));
-  const add = `data-ask="${part}:${i}"`;
-  return `<div class="card q${item.type === "attack" ? " off" : ""}${part !== "Extra" && !mine.length ? " todo" : ""}">${part === "Extra" ? "" : `<i class="mark">${mine.length ? "✓ Done" : "● To fill"}</i>`}<div class="title"><span aria-hidden="true">${LOOK[nameOf(item.type, item.preset.meal)][0]}</span><b>${item.title}</b></div>
-    ${mine.map((e) => `<button class="${e.type}" data-edit="${e.id}">${e.type === "none" ? "" : `<b>${at(e)}</b> `}${esc(label(e))}</button>`).join("")}
-    ${mine.length ? (item.once ? `<small class="change">Tap it to change</small>` : `<button class="more" ${add}>+ Add another</button>`) :
-      `<div class="grid"><button class="go ${item.no ? "" : "wide"}" ${add}>+ Add</button>${item.no ? `<button data-none="${item.no}">None</button>` : ""}</div>`}</div>`;
+function openRow(key) {
+  const item = itemAt(key), mine = mineOf(on(day), item);
+  if (mine.length && (item.once || mine[0].type === "none")) {
+    if (mine[0].type !== "none") return form(mine[0].type, mine[0]);
+    if (!confirm("Change this from None?")) return;
+    Object.assign(mine[0], { del: true, updated: Date.now() }); persist(); render();
+    return form(item.type, { ...item.preset });
+  }
+  if (!mine.length) {
+    form(item.type, { ...item.preset });
+    if (item.no) sheet.querySelector("form").insertAdjacentHTML("beforeend", `<button type="button" class="other" data-formnone="${item.no}">None today</button>`);
+    return;
+  }
+  const name = nameOf(item.type, item.preset.meal);
+  shell(name, day, `<h2>Your ${name.toLowerCase()} so far</h2><form>${mine.map((e) => `<button type="button" class="other" data-edit="${e.id}">${at(e)} · ${esc(label(e))}</button>`).join("")}
+    <button type="button" class="primary" data-more="${key}">Add another</button></form>`);
 }
 function dayView() {
   const dates = [];
   for (let i = -14; i <= 3; i++) { const d = fromIso(day); d.setDate(d.getDate() + i); dates.push(iso(d)); }
-  const l = on(day);
+  const l = on(day), all = keyItems(), left = missing(day);
+  const next = left.find((i) => !later.includes(day + i.title)) || left[0];
   const water = l.filter((e) => e.type === "water").reduce((n, e) => n + e.glasses, 0);
-  return `<header><div class="hello">${greeting()}</div><h1>${esc(nice(day))}</h1><div class="dates">${dates.map((d) =>
-    `<button data-day="${d}" ${d > today() ? "disabled" : ""} aria-pressed="${d === day}" class="${on(d).length ? "has" : ""}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<br>${fromIso(d).getDate()}${filled(d) === 100 ? " ✓" : ""}</button>`).join("")}</div>
-    <label class="pick">Other date<input type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></label></header>
-  <div class="pad">${progress(l)}${filled(day) === 100 ? "" : `<button class="primary" data-complete>Complete my day (${missing(day).length} left)</button>`}
-  ${feelingCard(l)}
-  <div class="card water-row"><b>Water: ${water} glass${water === 1 ? "" : "es"}</b><button data-water>+ 1 glass</button></div>
-  <div class="grid">${[["fill", "Fill in"], ["time", "Timeline"]].map(([v, t]) => `<button data-layout="${v}" aria-pressed="${layout === v}">${t}</button>`).join("")}</div>
-  ${layout === "time" ? timeline(l) : `${PARTS.map(([part, items]) => `<section class="${part}"><h2>${ICONS[part]} ${part} · ${left(l, items)}</h2>${items.map((item, i) => card(l, part, item, i)).join("")}</section>`).join("")}
-  <section class="Extra"><h2>${ICONS.Extra} Also, if you like</h2>${EXTRAS.map((item, i) => card(l, "Extra", item, i)).join("")}</section>`}</div>`;
+  const key = next && GROUPS().flatMap(([p, items]) => items.map((x, i) => [x, `${p}:${i}`])).find(([x]) => x === next)[1];
+  return `<div class="sky"><div class="hi"><div><h1>${greeting()}</h1><p>${esc(nice(day))} · ${all.length - left.length} of ${all.length} filled</p></div>
+      <label class="pick">${icon("calendar-days")}<input type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></label></div>
+    <div class="dates">${dates.map((d) => `<button data-day="${d}" ${d > today() ? "disabled" : ""} aria-pressed="${d === day}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<b>${fromIso(d).getDate()}</b>${filled(d) === 100 ? "✓" : ""}</button>`).join("")}</div>
+    ${sunPath(l, next)}</div>
+  <div class="pad">${next ? `<div class="card ask-next"><h2>${NEXT[all.indexOf(next)]}</h2><button class="primary" data-row="${key}">Answer</button>
+      <div class="two">${next.no ? `<button data-none="${next.no}">None today</button>` : ""}<button class="${next.no ? "" : "wide"}" data-later="${esc(next.title)}">Later</button></div>
+      <button class="link" data-complete>Fill all ${left.length}, one by one</button></div>`
+      : `<div class="card ask-next"><h2>Your day is complete</h2><p>Everything important is captured. Well done.</p></div>`}
+    <div class="water">${icon("glass-water")}<b>${water} glass${water === 1 ? "" : "es"}</b><button data-water aria-label="Add one glass of water">${icon("plus")}</button></div>
+    <div class="also">${ALSO.map(([k, look, name]) => `<button class="${mineOf(l, itemAt(k)).length ? "done" : ""}" data-row="${k}" aria-label="${name}${mineOf(l, itemAt(k)).length ? ", filled" : ""}">${icon(LOOK[look][0])}<span>${name}</span></button>`).join("")}</div>
+    ${feelingCard(l)}
+    <h3>${day === today() ? "Your day so far" : "That day"}</h3>${timeline(l)}</div>`;
 }
 
 function historyView() {
@@ -270,41 +289,80 @@ function summary() {
 }
 
 /* Forms */
-const options = (list, now) => list.map((o) => `<option ${o === now ? "selected" : ""}>${esc(o)}</option>`).join("");
-const select = (name, text, list, now) => `<label for="f-${name}">${text}</label><select id="f-${name}" name="${name}">${options(list, now)}</select>`;
+const radios = (name, list, now) => `<div class="chips">${list.map((o) => `<label class="chip"><input type="radio" name="${name}" value="${esc(o)}" ${o === now ? "checked" : ""}><span>${esc(o)}</span></label>`).join("")}</div>`;
+const select = (name, text, list, now) => `<fieldset><legend>${text}</legend>${radios(name, list, list.includes(now) ? now : list[0])}</fieldset>`;
 const input = (name, text, value, extra = "") => `<label for="f-${name}">${text}</label><input id="f-${name}" name="${name}" value="${esc(value)}" ${extra}>`;
-const minutes = (now = 30) => `<label for="f-minutes">How many minutes?</label><input id="f-minutes" name="minutes" type="number" inputmode="numeric" min="1" max="1440" required value="${now}">`;
+// Tapping a choice fills the box below it, so typing is only needed for something new.
+const setters = (id, pairs) => `<div class="chips">${pairs.map(([v, t]) => `<button type="button" class="chip" data-set="f-${id}" data-v="${v}" aria-pressed="false">${t}</button>`).join("")}</div>`;
+const adders = (id, list) => `<div class="chips">${list.map((v) => `<button type="button" class="chip" data-add="f-${id}" data-v="${esc(v)}" aria-pressed="false">${esc(v)}</button>`).join("")}</div>`;
+const timeField = (name, text, value, quick) => `<fieldset><legend>${text}</legend>${setters(name, quick.map((t) => [t, ampm(t).replace(":00", "")]))}
+  <input id="f-${name}" name="${name}" type="time" required value="${value}" aria-label="${text} Other time"></fieldset>`;
+const minutes = (now = 30) => `<fieldset><legend>For how long?</legend>${setters("minutes", [[10, "10 min"], [15, "15 min"], [30, "30 min"], [60, "1 hour"], [120, "2 hours"], [180, "3 hours"]])}
+  <input id="f-minutes" name="minutes" type="number" inputmode="numeric" min="1" max="1440" required value="${now}" aria-label="Minutes"></fieldset>`;
+// What this person usually has comes first, then common choices.
+function usualItems(match, extra) {
+  const count = new Map();
+  for (const e of live().filter(match)) for (const w of String(e.text || "").split(",")) if (w.trim()) count.set(w.trim(), (count.get(w.trim()) || 0) + 1);
+  const mine = [...count].sort((a, b) => b[1] - a[1]).map(([w]) => w);
+  return [...new Map([...mine, ...extra].map((w) => [w.toLowerCase(), w])).values()].slice(0, 9);
+}
+const EATS = {
+  Breakfast: ["Idli", "Dosa", "Upma", "Pongal", "Bread", "Egg"], Lunch: ["Rice", "Sambar", "Curd", "Fish", "Egg", "Chapati"],
+  Dinner: ["Chapati", "Dosa", "Idli", "Rice", "Curd", "Fruit"], Snack: ["Coffee", "Tea", "Biscuits", "Fried snack", "Fruit", "Nuts"],
+};
+const eats = (meal, value) => `<fieldset><legend>Tap what you had</legend>${adders("text", usualItems((x) => x.type === "food" && x.meal === meal, EATS[meal] || EATS.Snack))}
+  <input id="f-text" name="text" value="${esc(value)}" required placeholder="Or type here" aria-label="What you had"></fieldset>`;
 const FIELDS = {
-  food: (e) => select("meal", "Which meal?", ["Snack", "Drink"], e.meal) +
-    input("text", "What did you have?", e.text ?? "", 'required placeholder="Egg, 2 idli"') + select("portion", "How much?", ["Small", "Normal", "Large"], e.portion || "Normal"),
+  food: (e) => select("meal", "Which one?", ["Snack", "Drink"], e.meal) + eats("Snack", e.text ?? "") + select("portion", "How much?", ["Small", "Normal", "Large"], e.portion || "Normal"),
   water: (e) => `<label for="f-glasses">How many glasses?</label><input id="f-glasses" name="glasses" type="number" min="1" max="20" required value="${e.glasses || 1}">`,
-  medicine: (e) => input("text", "Which medicine did you take?", e.text ?? "", 'required list="meds" autocomplete="off"') +
-    `<datalist id="meds">${[...new Set(live().filter((x) => x.type === "medicine").map((x) => x.text))].map((m) => `<option value="${esc(m)}">`).join("")}</datalist>`,
-  exercise: (e) => select("kind", "What kind?", ["Walk", "Mild workout", "Strength training", "Yoga", "Neck exercise"], e.kind) + minutes(e.minutes),
+  medicine: (e) => `<fieldset><legend>Tap each one</legend>${adders("text", usualItems((x) => x.type === "medicine", ["Vitamin D", "Calcium", "B12"]))}
+    <input id="f-text" name="text" value="${esc(e.text ?? "")}" required placeholder="Or type the name" aria-label="Medicine name"></fieldset>`,
+  exercise: (e) => select("kind", "What kind?", ["Walk", "Yoga", "Neck exercise", "Breathing", "Mild workout", "Strength training"], e.kind) + minutes(e.minutes),
   breathing: (e) => minutes(e.minutes || 10),
   shower: () => "",
   phone: (e) => minutes(e.minutes),
   screen: (e) => select("kind", "What?", ["Phone screen", "Social media", "Laptop", "TV", "Movie"], e.kind) + minutes(e.minutes || 60),
   people: (e) => minutes(e.minutes),
   metime: (e) => minutes(e.minutes || 15),
-  sleep: (e) => input("bed", "Went to bed", e.bed || "", 'type="time" required') + input("wake", "Woke up", e.wake || "", 'type="time" required'),
+  sleep: (e) => timeField("bed", "Went to bed", e.bed || "", ["21:30", "22:00", "22:30", "23:00", "23:30", "00:00"]) + timeField("wake", "Woke up", e.wake || "", ["05:30", "06:00", "06:30", "07:00", "07:30", "08:00"]),
   note: (e) => input("text", "Note", e.text ?? "", "required"),
   attack: (e) => select("what", "What are you feeling?", ["Head spinning", "Headache", "Not feeling right"], e.what) +
     select("start", "How did it start?", ["Room spinning", "Turning my head", "Getting up", "Lying down", "Light-headed", "Not sure"], e.start) +
     select("severity", "How bad?", ["Mild", "Medium", "Severe"], e.severity) +
     select("vomit", "Feel like vomiting?", ["No", "Nausea", "Vomited"], e.vomit) +
-    input("text", "What were you doing just before?", e.text ?? "") +
-    `<div class="small">Sudden bad headache, weakness, numbness, double vision or trouble speaking: call 112 now.</div>`,
+    `<fieldset><legend>What were you doing just before?</legend>${adders("text", ["On the phone", "Screen", "Talking", "Walking", "Resting", "Head bath"])}
+      <input id="f-text" name="text" value="${esc(e.text ?? "")}" placeholder="Or type here" aria-label="Just before"></fieldset>` +
+    `<p class="warn">Sudden bad headache, weakness, numbness, double vision or trouble speaking: call 112 now.</p>`,
 };
+const QUICK = {
+  Breakfast: ["07:30", "08:00", "08:30", "09:00", "09:30", "10:00"], Lunch: ["12:30", "13:00", "13:30", "14:00", "14:30", "15:00"],
+  Dinner: ["19:30", "20:00", "20:30", "21:00", "21:30", "22:00"], Snack: ["11:00", "16:00", "17:00", "18:00", "21:00", "22:00"],
+  Medicine: ["08:00", "09:00", "10:00", "14:00", "20:00", "21:00"], Other: ["07:00", "09:00", "13:00", "17:00", "19:00", "21:00"],
+};
+const TITLES = {
+  Sleep: "How did you sleep?", Breakfast: "What did you eat for breakfast?", Lunch: "What did you eat for lunch?", Dinner: "What did you eat for dinner?",
+  Snack: "Any snacks or drinks?", Drink: "Any snacks or drinks?", Medicine: "Which medicines did you take?", Talking: "Did you talk for a long time?",
+  "Me time": "Any quiet time for yourself?", "Off moment": "What did you feel?", Exercise: "Any exercise or neck moves?", Breathing: "How long did you do breathing?",
+  "Screen or TV": "How long on a screen?", "Head bath": "When was your head bath?", Note: "Anything else to note?",
+};
+// The full-screen frame every question uses.
+function shell(name, date, body) {
+  const [pic, part] = LOOK[name];
+  sheet.innerHTML = `<div class="in"><div class="top"><span>${esc(name)} · ${esc(nice(date))}</span><button type="button" data-close>Go back</button></div>
+    <div class="badge ${part}">${icon(pic)}</div>${body}</div>`;
+  if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0;
+  sheet.querySelectorAll("input[id]").forEach(mark);
+}
 
 const sheet = $("#sheet");
 let notice = ""; // what was just saved or skipped, shown on the next question
 // Each activity has its own name, picture and colour, so it is clear what is being filled.
 const LOOK = {
-  Sleep: ["😴", "Morning"], Breakfast: ["🍳", "Morning"], Medicine: ["💊", "Morning"], Water: ["💧", "Day"],
-  Lunch: ["🍛", "Day"], Snack: ["🍪", "Day"], Drink: ["🥤", "Day"], Dinner: ["🍲", "Evening"], Talking: ["🗣️", "Evening"],
-  "Me time": ["🧘", "Evening"], "Off moment": ["⚠️", "Off"], Exercise: ["🤸", "Extra"], Breathing: ["🌬️", "Extra"],
-  "Screen or TV": ["📱", "Extra"], "Head bath": ["🚿", "Extra"], Note: ["📝", "Extra"],
+  Sleep: ["alarm-clock", "Morning"], Breakfast: ["utensils", "Morning"], Medicine: ["pill", "Morning"], Water: ["glass-water", "Day"],
+  Lunch: ["soup", "Day"], Snack: ["cookie", "Day"], Drink: ["cup-soda", "Day"], Dinner: ["moon", "Evening"], Talking: ["messages-square", "Evening"],
+  "Me time": ["armchair", "Evening"], "Off moment": ["activity", "Off"], Exercise: ["dumbbell", "Extra"], Breathing: ["wind", "Extra"],
+  "Screen or TV": ["monitor-smartphone", "Extra"], "Head bath": ["shower-head", "Extra"], Note: ["notebook-pen", "Extra"],
 };
 function nameOf(type, meal) {
   if (type === "food") return meal || "Snack";
@@ -318,28 +376,27 @@ function toast(text) {
   toastTimer = setTimeout(() => (t.hidden = true), 2500);
 }
 let guide = null; // titles skipped while completing a day
-const keyItems = () => PARTS.flatMap(([, items]) => items);
 const missing = (d) => keyItems().filter((i) => !answered(on(d), i));
 function nextStep() {
   const left = missing(day).filter((i) => !guide.has(i.title));
   if (!left.length) return finish();
   const item = left[0], all = keyItems();
   form(item.type, { ...item.preset });
-  sheet.querySelector(".head").insertAdjacentHTML("beforebegin", `${notice ? `<div class="notice" role="status">${esc(notice)}. Next:</div>` : ""}
-    <b>Question ${all.indexOf(item) + 1} of ${all.length}</b><div class="dots">${all.map((x) => `<i class="${x === item ? "now" : answered(on(day), x) ? "done" : ""}"></i>`).join("")}</div>`);
+  sheet.querySelector(".top").insertAdjacentHTML("beforebegin", `${notice ? `<div class="notice" role="status">${esc(notice)}. Next:</div>` : ""}
+    <div class="dots">${all.map((x) => `<i class="${x === item ? "now" : answered(on(day), x) ? "done" : ""}"></i>`).join("")}</div>
+    <b>Question ${all.indexOf(item) + 1} of ${all.length}</b>`);
   notice = "";
-  const stop = sheet.querySelector("[data-close]");
-  stop.textContent = "Stop for now";
-  stop.insertAdjacentHTML("beforebegin", `${item.no ? `<button type="button" data-guidenone="${item.no}">None</button>` : ""}<button type="button" data-skip="${esc(item.title)}">Skip this one</button>`);
+  sheet.querySelector("[data-close]").textContent = "Stop for now";
+  sheet.querySelector("form").insertAdjacentHTML("beforeend", `${item.no ? `<button type="button" class="other" data-guidenone="${item.no}">None today</button>` : ""}<button type="button" class="other" data-skip="${esc(item.title)}">Skip this one</button>`);
 }
 function finish() {
-  guide = null; notice = ""; sheet.className = "";
+  guide = null; notice = "";
   const left = missing(day);
   const water = on(day).filter((e) => e.type === "water").reduce((n, e) => n + e.glasses, 0);
-  sheet.innerHTML = `<h2>${left.length ? "Saved for now" : "✓ Day complete"}</h2>
+  sheet.innerHTML = `<div class="in"><h2>${left.length ? "Saved for now" : "Your day is complete"}</h2>
     <p>${esc(nice(day))}: ${filled(day)}% filled. Water: ${water} glass${water === 1 ? "" : "es"}.</p>
     ${left.length ? `<p>Still to fill: ${left.map((i) => esc(i.title)).join(", ")}.</p>` : "<p>Everything important is captured. Well done.</p>"}
-    <button type="button" class="primary" data-close>Done</button>`;
+    <button type="button" class="primary" data-close>Done</button></div>`;
   if (!sheet.open) sheet.showModal();
 }
 sheet.addEventListener("cancel", () => { guide = null; });
@@ -348,22 +405,19 @@ function form(type, entry) {
   const now = new Date();
   // Times are left blank on purpose: a pre-filled time would hide irregular habits.
   const time = e.id ? clock(e) : type === "attack" && day === today() ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : "";
-  const hint = type === "food" && e.text ? `<div class="card food">Rough guess. Protein food: ${PROTEIN.test(e.text) ? "yes" : "not seen"}. Dairy: ${DAIRY.test(e.text) ? "yes" : "not seen"}.</div>` : "";
+  const hint = type === "food" && e.text ? `<p class="warn">Rough guess. Protein food: ${PROTEIN.test(e.text) ? "yes" : "not seen"}. Dairy: ${DAIRY.test(e.text) ? "yes" : "not seen"}.</p>` : "";
   const talk = type === "people" || type === "phone" ? select("kind", "How?", ["In person", "On the phone"], type === "phone" ? "On the phone" : "In person") : "";
-  const name = nameOf(type, e.meal), [icon, part] = LOOK[name];
+  const name = nameOf(type, e.meal);
   const word = name.toLowerCase();
   let fields = FIELDS[type](e);
-  // Opened from a meal card: the meal is already known, so do not ask again.
+  // Opened from a meal: the meal is already known, so do not ask again.
   if (type === "food" && MEALS.includes(e.meal)) fields = `<input type="hidden" name="meal" value="${esc(e.meal)}">` +
-    input("text", `What did you have for ${word}?`, e.text ?? "", 'required placeholder="Egg, 2 idli"') + select("portion", "How much?", ["Small", "Normal", "Large"], e.portion || "Normal");
+    eats(e.meal, e.text ?? "") + select("portion", "How much?", ["Small", "Normal", "Large"], e.portion || "Normal");
   const ask = type === "attack" ? "What time did it happen?" : `What time was ${type === "food" ? word : "it"}?`;
-  sheet.className = part;
-  sheet.innerHTML = `<div class="head"><span aria-hidden="true">${icon}</span><div><h2>${esc(name)}</h2><small>${part === "Extra" || part === "Off" ? "" : part + " · "}${esc(nice(e.date || day))}</small></div></div><form method="dialog" data-kind="${type}" data-id="${e.id || ""}">
-    ${type === "sleep" ? "" : input("time", ask, time, 'type="time" required')}
-    ${talk}${fields}${hint}<button class="primary">Save ${esc(word)}</button>
-    ${e.id ? `<button type="button" class="danger" data-delete="${e.id}">Delete</button>` : ""}<button type="button" data-close>Cancel</button></form>`;
-  if (!sheet.open) sheet.showModal();
-  sheet.scrollTop = 0;
+  shell(name, e.date || day, `<h2>${TITLES[name] || esc(name)}</h2><form method="dialog" data-kind="${type}" data-id="${e.id || ""}">
+    ${type === "attack" ? fields + timeField("time", ask, time, QUICK.Other) : talk + fields + (type === "sleep" ? "" : timeField("time", ask, time, QUICK[name] || QUICK.Other))}
+    ${hint}<button class="primary">Save ${esc(word)}</button>
+    ${e.id ? `<button type="button" class="other" data-delete="${e.id}">Delete</button>` : ""}</form>`);
 }
 
 /* Events */
@@ -372,22 +426,24 @@ document.addEventListener("click", async (ev) => {
   if (!b) return;
   const d = b.dataset;
   if ("complete" in d) { guide = new Set(); notice = ""; return nextStep(); }
-  if (d.skip) { guide.add(d.skip); notice = `Skipped ${sheet.querySelector(".head h2").textContent.toLowerCase()}`; return nextStep(); }
+  if (d.skip) { guide.add(d.skip); notice = "Skipped"; return nextStep(); }
   if (d.guidenone) { notice = `✓ ${NONE[d.guidenone]}`; add({ type: "none", what: d.guidenone, date: day, hour: 23 }); render(); return nextStep(); }
-  if (d.jump) {
-    if (layout !== "fill") { layout = "fill"; render(); }
-    return $(`section.${d.jump}`).scrollIntoView({ behavior: "auto", block: "start" });
+  if (d.set) { const f = document.getElementById(d.set); f.value = d.v; return mark(f); }
+  if (d.add) {
+    const f = document.getElementById(d.add), words = f.value.split(",").map((w) => w.trim()).filter(Boolean);
+    const has = words.some((w) => w.toLowerCase() === d.v.toLowerCase());
+    f.value = (has ? words.filter((w) => w.toLowerCase() !== d.v.toLowerCase()) : [...words, d.v]).join(", ");
+    return mark(f);
   }
+  if (d.row) return openRow(d.row);
+  if (d.more) return form(itemAt(d.more).type, { ...itemAt(d.more).preset });
+  if (d.formnone) { add({ type: "none", what: d.formnone, date: day, hour: 23 }); sheet.close(); return render(); }
+  if (d.later) { later = [...later.filter((k) => k !== day + d.later), day + d.later]; if (missing(day).every((i) => later.includes(day + i.title))) later = [day + d.later]; return render(); }
   if (d.mood) { setMood(d.mood); return render(); }
-  if (d.layout) { layout = d.layout; return render(); }
   if (d.tab) { tab = d.tab; if (tab === "day") day = today(); }
   else if (b.id === "attack") return form("attack");
   else if (d.day || d.open) { day = d.day || d.open; tab = "day"; }
-  else if (d.ask) {
-    const [part, i] = d.ask.split(":");
-    const item = part === "Extra" ? EXTRAS[Number(i)] : PARTS.find(([p]) => p === part)[1][Number(i)];
-    return form(item.type, { ...item.preset });
-  } else if (d.none) { add({ type: "none", what: d.none, date: day, hour: 23 }); }
+  else if (d.none) { add({ type: "none", what: d.none, date: day, hour: 23 }); }
   else if (d.edit) { const e = entries.find((x) => x.id === d.edit);
     if (e.type !== "none") return form(e.type, e);
     if (!confirm("Remove this answer?")) return;
@@ -413,6 +469,13 @@ document.addEventListener("click", async (ev) => {
   } else return;
   render();
 });
+// Show which choices are already in a box.
+function mark(f) {
+  const words = f.value.split(",").map((w) => w.trim().toLowerCase());
+  sheet.querySelectorAll(`[data-set="${f.id}"]`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === f.value));
+  sheet.querySelectorAll(`[data-add="${f.id}"]`).forEach((b) => b.setAttribute("aria-pressed", words.includes(b.dataset.v.toLowerCase())));
+}
+document.addEventListener("input", (ev) => { if (sheet.contains(ev.target) && ev.target.id) mark(ev.target); });
 function add(data) { entries.push({ ...data, id: crypto.randomUUID(), updated: Date.now() }); persist(); }
 document.addEventListener("submit", (ev) => {
   ev.preventDefault();
