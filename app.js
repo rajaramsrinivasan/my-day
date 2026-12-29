@@ -156,20 +156,62 @@ function card(l, part, item, i) {
     ${mine.length ? (item.once ? `<small class="change">Tap it to change</small>` : `<button class="more" ${add}>+ Add another</button>`) :
       `<div class="grid"><button class="go ${item.no ? "" : "wide"}" ${add}>+ Add</button>${item.no ? `<button data-none="${item.no}">None</button>` : ""}</div>`}</div>`;
 }
+// One part of the day on screen at a time, one row per activity.
+const SHORT = ["Sleep and wake up", "Breakfast", "Medicines", "Lunch", "Snacks", "Dinner", "Long talking", "Me time", "Off moment", "Exercise", "Screen or TV", "Head bath", "Note"];
+const ALL = () => [...keyItems(), ...EXTRAS];
+const GROUPS = () => [...PARTS, ["Extra", EXTRAS]];
+let picked = null; // the part of the day the person chose
+const nowPart = () => { const h = new Date().getHours(); return h < 12 ? "Morning" : h < 17 ? "Day" : "Evening"; };
+const mineOf = (l, item) => l.filter((e) => item.match(e) || (e.type === "none" && e.what === item.no));
+function short(e) {
+  if (e.type === "none") return "None";
+  if (e.type === "sleep") return `Slept ${dur(minutesSlept(e))}`;
+  return `${at(e)} · ${e.type === "food" ? e.text : label(e)}`;
+}
+function row(l, part, item, i) {
+  const mine = mineOf(l, item), done = mine.length > 0;
+  const text = !done ? "Tap to fill" : mine.length === 1 ? short(mine[0]) : `${mine.length} added`;
+  return `<button class="row-tile${done ? " done" : ""}" data-row="${part}:${i}">
+    <span class="ico" aria-hidden="true">${LOOK[nameOf(item.type, item.preset.meal)][0]}</span>
+    <span class="txt"><b>${SHORT[ALL().indexOf(item)]}</b><small>${esc(text)}</small></span>
+    <span class="end" aria-hidden="true">${done ? "✓" : "+"}</span></button>`;
+}
+function openRow(key) {
+  const [part, i] = key.split(":");
+  const item = GROUPS().find(([p]) => p === part)[1][Number(i)];
+  const mine = mineOf(on(day), item);
+  if (mine.length && item.once) return form(mine[0].type, mine[0]);
+  if (!mine.length) {
+    form(item.type, { ...item.preset });
+    if (item.no) sheet.querySelector("[data-close]").insertAdjacentHTML("beforebegin", `<button type="button" data-formnone="${item.no}">None today</button>`);
+    return;
+  }
+  sheet.className = part;
+  sheet.innerHTML = `<div class="head"><span aria-hidden="true">${LOOK[nameOf(item.type, item.preset.meal)][0]}</span><div><h2>${SHORT[ALL().indexOf(item)]}</h2><small>${esc(nice(day))}</small></div></div>
+    <form>${mine.map((e) => `<button type="button" data-edit="${e.id}">${esc(short(e))}</button>`).join("")}
+    <button type="button" class="primary" data-more="${key}">+ Add another</button><button type="button" data-close>Close</button></form>`;
+  if (!sheet.open) sheet.showModal();
+}
 function dayView() {
   const dates = [];
   for (let i = -14; i <= 3; i++) { const d = fromIso(day); d.setDate(d.getDate() + i); dates.push(iso(d)); }
-  const l = on(day);
+  const l = on(day), part = picked || nowPart();
+  const items = GROUPS().find(([p]) => p === part)[1];
   const water = l.filter((e) => e.type === "water").reduce((n, e) => n + e.glasses, 0);
-  return `<header><div class="hello">${greeting()}</div><h1>${esc(nice(day))}</h1><div class="dates">${dates.map((d) =>
-    `<button data-day="${d}" ${d > today() ? "disabled" : ""} aria-pressed="${d === day}" class="${on(d).length ? "has" : ""}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<br>${fromIso(d).getDate()}${filled(d) === 100 ? " ✓" : ""}</button>`).join("")}</div>
-    <label class="pick">Other date<input type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></label></header>
-  <div class="pad">${progress(l)}${filled(day) === 100 ? "" : `<button class="primary" data-complete>Complete my day (${missing(day).length} left)</button>`}
-  ${feelingCard(l)}
-  <div class="card water-row"><b>Water: ${water} glass${water === 1 ? "" : "es"}</b><button data-water>+ 1 glass</button></div>
-  <div class="grid">${[["fill", "Fill in"], ["time", "Timeline"]].map(([v, t]) => `<button data-layout="${v}" aria-pressed="${layout === v}">${t}</button>`).join("")}</div>
-  ${layout === "time" ? timeline(l) : `${PARTS.map(([part, items]) => `<section class="${part}"><h2>${ICONS[part]} ${part} · ${left(l, items)}</h2>${items.map((item, i) => card(l, part, item, i)).join("")}</section>`).join("")}
-  <section class="Extra"><h2>${ICONS.Extra} Also, if you like</h2>${EXTRAS.map((item, i) => card(l, "Extra", item, i)).join("")}</section>`}</div>`;
+  const toFill = missing(day).length;
+  return `<header><h1>${day === today() ? "Today, " : ""}${esc(nice(day))}</h1><div class="dates">${dates.map((d) =>
+    `<button data-day="${d}" ${d > today() ? "disabled" : ""} aria-pressed="${d === day}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<br>${fromIso(d).getDate()}${filled(d) === 100 ? " ✓" : ""}</button>`).join("")}</div></header>
+  <div class="pad">
+  <div class="parts">${GROUPS().map(([p, its]) => {
+    const n = its.filter((x) => !answered(l, x)).length;
+    return `<button data-part="${p}" aria-pressed="${p === part}" class="${p}">${p === "Extra" ? "More" : p}<small>${p === "Extra" ? "optional" : n ? `${n} left` : "✓ done"}</small></button>`;
+  }).join("")}</div>
+  <div class="list ${part}">${items.map((item, i) => row(l, part, item, i)).join("")}</div>
+  ${part === "Evening" ? feelingCard(l) : ""}
+  <div class="card water-row"><b>💧 Water: ${water}</b><button data-water>+ 1 glass</button></div>
+  ${toFill ? `<button class="primary" data-complete>Complete my day (${toFill} left)</button>` : `<div class="card"><b>✓ Day complete</b></div>`}
+  <button class="quiet" data-layout="${layout === "time" ? "fill" : "time"}">${layout === "time" ? "Hide timeline" : "See timeline"}</button>
+  ${layout === "time" ? timeline(l) : ""}</div>`;
 }
 
 function historyView() {
@@ -378,6 +420,10 @@ document.addEventListener("click", async (ev) => {
     if (layout !== "fill") { layout = "fill"; render(); }
     return $(`section.${d.jump}`).scrollIntoView({ behavior: "auto", block: "start" });
   }
+  if (d.part) { picked = d.part; return render(); }
+  if (d.row) return openRow(d.row);
+  if (d.more) { const [p, i] = d.more.split(":"); const item = GROUPS().find(([x]) => x === p)[1][Number(i)]; return form(item.type, { ...item.preset }); }
+  if (d.formnone) { add({ type: "none", what: d.formnone, date: day, hour: 23 }); sheet.close(); return render(); }
   if (d.mood) { setMood(d.mood); return render(); }
   if (d.layout) { layout = d.layout; return render(); }
   if (d.tab) { tab = d.tab; if (tab === "day") day = today(); }
