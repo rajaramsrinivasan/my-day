@@ -44,3 +44,4 @@ table{width:100%;border-collapse:collapse;font-size:16px}td,th{border:1px solid 
 .bar{display:block;height:14px;border-radius:7px;background:#E8E9F6;margin:8px 0;overflow:hidden}
 .bar>span{display:block;height:100%;background:var(--main)}
 .progress{text-align:left;width:100%}.part{margin-bottom:10px}.part .grid{margin-top:8px}.wide{grid-column:1/-1}.none{background:#E8E9F6}
+.part button{border-color:var(--main);color:var(--main)}
