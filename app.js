@@ -99,7 +99,8 @@ function label(e) {
 function render() {
   document.querySelectorAll("nav [data-tab]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.tab === tab));
   $("#view").innerHTML = { day: dayView, history: historyView, trends: trendsView, share: shareView }[tab]();
-  if (tab === "day") $(".dates [aria-pressed=true]")?.scrollIntoView({ inline: "center", block: "nearest" });
+  const on_ = tab === "day" && $(".dates [aria-pressed=true]");
+  if (on_) { const s = on_.parentElement; s.scrollLeft += on_.getBoundingClientRect().left + on_.offsetWidth / 2 - s.getBoundingClientRect().left - s.clientWidth / 2; }
 }
 
 const ICONS = { Morning: "🌅", Day: "☀️", Evening: "🌙", Extra: "➕" };
@@ -135,27 +136,38 @@ function timeline(l) {
     return `${gap}<li><b>${at(e)}</b><button class="${e.type}" data-edit="${e.id}">${esc(label(e))}</button></li>`;
   }).join("")}</ol>`;
 }
+const left = (l, items) => {
+  const n = items.filter((x) => !answered(l, x)).length;
+  return n ? `${n} to fill` : "✓ Done";
+};
+function progress(l) {
+  return `<div class="sticky"><b>${filled(day) === 100 ? "✓ Day complete" : `${filled(day)}% filled`}</b>${bar(filled(day))}
+    <div class="three">${PARTS.map(([part, items]) => {
+      const n = items.filter((x) => !answered(l, x)).length;
+      return `<button data-jump="${part}" class="${n ? "todo" : "done"}">${part}<small>${n ? `● ${n} left` : "✓ Done"}</small></button>`;
+    }).join("")}</div></div>`;
+}
 function card(l, part, item, i) {
   const mine = l.filter((e) => item.match(e) || (e.type === "none" && e.what === item.no));
   const add = `data-ask="${part}:${i}"`;
-  return `<div class="card q${item.type === "attack" ? " off" : ""}"><b>${item.title}${mine.length ? " ✓" : ""}</b>
+  return `<div class="card q${item.type === "attack" ? " off" : ""}${part !== "Extra" && !mine.length ? " todo" : ""}">${part === "Extra" ? "" : `<i class="mark">${mine.length ? "✓ Done" : "● To fill"}</i>`}<b>${item.title}</b>
     ${mine.map((e) => `<button class="${e.type}" data-edit="${e.id}">${e.type === "none" ? "" : `<b>${at(e)}</b> `}${esc(label(e))}</button>`).join("")}
     ${mine.length ? `<button class="more" ${add}>+ Add another</button>` :
       `<div class="grid"><button class="go ${item.no ? "" : "wide"}" ${add}>+ Add</button>${item.no ? `<button data-none="${item.no}">None</button>` : ""}</div>`}</div>`;
 }
 function dayView() {
   const dates = [];
-  for (let i = -14; i <= 3; i++) { const d = fromIso(day); d.setDate(d.getDate() + i); if (iso(d) <= today()) dates.push(iso(d)); }
+  for (let i = -14; i <= 3; i++) { const d = fromIso(day); d.setDate(d.getDate() + i); dates.push(iso(d)); }
   const l = on(day);
   const water = l.filter((e) => e.type === "water").reduce((n, e) => n + e.glasses, 0);
   return `<header><div class="hello">${greeting()}</div><h1>${esc(nice(day))}</h1><div class="dates">${dates.map((d) =>
-    `<button data-day="${d}" aria-pressed="${d === day}" class="${on(d).length ? "has" : ""}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<br>${fromIso(d).getDate()}${filled(d) === 100 ? " ✓" : ""}</button>`).join("")}</div>
+    `<button data-day="${d}" ${d > today() ? "disabled" : ""} aria-pressed="${d === day}" class="${on(d).length ? "has" : ""}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<br>${fromIso(d).getDate()}${filled(d) === 100 ? " ✓" : ""}</button>`).join("")}</div>
     <label class="pick">Other date<input type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></label></header>
-  <div class="pad"><div class="card"><b>${filled(day) === 100 ? "✓ Day complete" : `${day === today() ? "Today" : "This day"}: ${filled(day)}% filled`}</b>${bar(filled(day))}${filled(day) === 100 ? "" : `<button class="primary" data-complete>Complete my day (${missing(day).length} left)</button>`}</div>
+  <div class="pad">${progress(l)}${filled(day) === 100 ? "" : `<button class="primary" data-complete>Complete my day (${missing(day).length} left)</button>`}
   ${feelingCard(l)}
   <div class="card water-row"><b>Water: ${water} glass${water === 1 ? "" : "es"}</b><button data-water>+ 1 glass</button></div>
   <div class="grid">${[["fill", "Fill in"], ["time", "Timeline"]].map(([v, t]) => `<button data-layout="${v}" aria-pressed="${layout === v}">${t}</button>`).join("")}</div>
-  ${layout === "time" ? timeline(l) : `${PARTS.map(([part, items]) => `<section class="${part}"><h2>${ICONS[part]} ${part} · ${percent(l, items)}%</h2>${items.map((item, i) => card(l, part, item, i)).join("")}</section>`).join("")}
+  ${layout === "time" ? timeline(l) : `${PARTS.map(([part, items]) => `<section class="${part}"><h2>${ICONS[part]} ${part} · ${left(l, items)}</h2>${items.map((item, i) => card(l, part, item, i)).join("")}</section>`).join("")}
   <section class="Extra"><h2>${ICONS.Extra} Also, if you like</h2>${EXTRAS.map((item, i) => card(l, "Extra", item, i)).join("")}</section>`}</div>`;
 }
 
@@ -361,6 +373,10 @@ document.addEventListener("click", async (ev) => {
   if ("complete" in d) { guide = new Set(); notice = ""; return nextStep(); }
   if (d.skip) { guide.add(d.skip); notice = `Skipped ${sheet.querySelector(".head h2").textContent.toLowerCase()}`; return nextStep(); }
   if (d.guidenone) { notice = `✓ ${NONE[d.guidenone]}`; add({ type: "none", what: d.guidenone, date: day, hour: 23 }); render(); return nextStep(); }
+  if (d.jump) {
+    if (layout !== "fill") { layout = "fill"; render(); }
+    return $(`section.${d.jump}`).scrollIntoView({ behavior: "auto", block: "start" });
+  }
   if (d.mood) { setMood(d.mood); return render(); }
   if (d.layout) { layout = d.layout; return render(); }
   if (d.tab) { tab = d.tab; if (tab === "day") day = today(); }

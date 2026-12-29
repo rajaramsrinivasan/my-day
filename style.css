@@ -118,3 +118,16 @@ dialog input,dialog select{border-color:var(--accent,var(--main))}
 .bar>span{background:#16A085}.ticks i{border-color:#16A085}.ticks .done i{background:#16A085}
 .line li{border-left-color:#3498DB}
 @media (prefers-color-scheme:dark){:root{--main:#3498DB}header{background:#2C3E50}.bar>span,.ticks .done i{background:#1ABC9C}}
+/* Progress stays on screen while scrolling. */
+header{text-align:center}
+.dates button:disabled{opacity:.4}
+.sticky{position:sticky;top:env(safe-area-inset-top,0px);z-index:4;background:#fff;border-radius:18px;padding:10px 12px;box-shadow:0 4px 10px #0003}
+.sticky .bar{margin:6px 0 8px}
+.sticky button{min-height:56px;padding:2px;font-size:18px;border-width:3px}
+.sticky small{display:block;font-size:16px}
+.sticky .todo{border-color:#D35400;background:#FDF0DC}.sticky .done{border-color:#16A085;background:#E0F4EF}
+section{scroll-margin-top:150px}
+.mark{align-self:flex-start;font-style:normal;font-weight:700;font-size:16px;border-radius:999px;padding:2px 12px;background:#16A085;color:#fff}
+.q.todo .mark{background:#fff;color:#1E2140;border:2px solid var(--accent)}
+@media (prefers-color-scheme:dark){.sticky{background:#22253F}.sticky .todo{background:#3D3118}.sticky .done{background:#173B30}.q.todo .mark{background:#22253F;color:#F1F2FA}}
+@media print{.sticky{display:none}}
