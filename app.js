@@ -21,16 +21,17 @@ const NONE = { snack: "No snacks today", talk: "No long talking today", metime: 
 const meal = (name) => (e) => e.type === "food" && e.meal === name;
 const of = (...types) => (e) => types.includes(e.type);
 const q = (title, match, type, preset = {}, no = null) => ({ title, match, type, preset, no });
+const once = (item) => ({ ...item, once: true });
 const PARTS = [
   ["Morning", [
-    q("When did you sleep and wake up?", of("sleep"), "sleep"),
-    q("Breakfast", meal("Breakfast"), "food", { meal: "Breakfast" }),
+    once(q("When did you sleep and wake up?", of("sleep"), "sleep")),
+    once(q("Breakfast", meal("Breakfast"), "food", { meal: "Breakfast" })),
     q("Medicines", of("medicine"), "medicine", {}, "medicine")]],
   ["Day", [
-    q("Lunch", meal("Lunch"), "food", { meal: "Lunch" }),
+    once(q("Lunch", meal("Lunch"), "food", { meal: "Lunch" })),
     q("Snacks or munching", (e) => e.type === "food" && ["Snack", "Drink"].includes(e.meal), "food", { meal: "Snack" }, "snack")]],
   ["Evening", [
-    q("Dinner", meal("Dinner"), "food", { meal: "Dinner" }),
+    once(q("Dinner", meal("Dinner"), "food", { meal: "Dinner" })),
     q("Long talking, phone or in person", of("phone", "people"), "people", {}, "talk"),
     q("Me time, doing nothing", of("metime"), "metime", {}, "metime"),
     q("Any off moment?", of("attack"), "attack", {}, "offmoment")]],
@@ -38,7 +39,7 @@ const PARTS = [
 const EXTRAS = [
   q("Exercise, yoga or neck moves", of("exercise", "breathing"), "exercise", {}, "exercise"),
   q("Screen or TV", of("screen"), "screen"),
-  q("Head bath", of("shower"), "shower"),
+  once(q("Head bath", of("shower"), "shower")),
   q("Note", of("note"), "note"),
 ];
 const answered = (l, item) => l.some((e) => item.match(e) || (e.type === "none" && e.what === item.no));
@@ -152,7 +153,7 @@ function card(l, part, item, i) {
   const add = `data-ask="${part}:${i}"`;
   return `<div class="card q${item.type === "attack" ? " off" : ""}${part !== "Extra" && !mine.length ? " todo" : ""}">${part === "Extra" ? "" : `<i class="mark">${mine.length ? "✓ Done" : "● To fill"}</i>`}<b>${item.title}</b>
     ${mine.map((e) => `<button class="${e.type}" data-edit="${e.id}">${e.type === "none" ? "" : `<b>${at(e)}</b> `}${esc(label(e))}</button>`).join("")}
-    ${mine.length ? `<button class="more" ${add}>+ Add another</button>` :
+    ${mine.length ? (item.once ? `<small class="change">Tap it to change</small>` : `<button class="more" ${add}>+ Add another</button>`) :
       `<div class="grid"><button class="go ${item.no ? "" : "wide"}" ${add}>+ Add</button>${item.no ? `<button data-none="${item.no}">None</button>` : ""}</div>`}</div>`;
 }
 function dayView() {
@@ -274,7 +275,7 @@ const select = (name, text, list, now) => `<label for="f-${name}">${text}</label
 const input = (name, text, value, extra = "") => `<label for="f-${name}">${text}</label><input id="f-${name}" name="${name}" value="${esc(value)}" ${extra}>`;
 const minutes = (now = 30) => `<label for="f-minutes">How many minutes?</label><input id="f-minutes" name="minutes" type="number" inputmode="numeric" min="1" max="1440" required value="${now}">`;
 const FIELDS = {
-  food: (e) => select("meal", "Which meal?", ["Breakfast", "Lunch", "Dinner", "Snack", "Drink"], e.meal) +
+  food: (e) => select("meal", "Which meal?", ["Snack", "Drink"], e.meal) +
     input("text", "What did you have?", e.text ?? "", 'required placeholder="Egg, 2 idli"') + select("portion", "How much?", ["Small", "Normal", "Large"], e.portion || "Normal"),
   water: (e) => `<label for="f-glasses">How many glasses?</label><input id="f-glasses" name="glasses" type="number" min="1" max="20" required value="${e.glasses || 1}">`,
   medicine: (e) => input("text", "Which medicine did you take?", e.text ?? "", 'required list="meds" autocomplete="off"') +
@@ -353,8 +354,8 @@ function form(type, entry) {
   const word = name.toLowerCase();
   let fields = FIELDS[type](e);
   // Opened from a meal card: the meal is already known, so do not ask again.
-  if (type === "food" && e.meal && !e.id) fields = `<input type="hidden" name="meal" value="${esc(e.meal)}">` +
-    input("text", `What did you have for ${word}?`, "", 'required placeholder="Egg, 2 idli"') + select("portion", "How much?", ["Small", "Normal", "Large"], "Normal");
+  if (type === "food" && MEALS.includes(e.meal)) fields = `<input type="hidden" name="meal" value="${esc(e.meal)}">` +
+    input("text", `What did you have for ${word}?`, e.text ?? "", 'required placeholder="Egg, 2 idli"') + select("portion", "How much?", ["Small", "Normal", "Large"], e.portion || "Normal");
   const ask = type === "attack" ? "What time did it happen?" : `What time was ${type === "food" ? word : "it"}?`;
   sheet.className = part;
   sheet.innerHTML = `<div class="head"><span aria-hidden="true">${icon}</span><div><h2>${esc(name)}</h2><small>${part === "Extra" || part === "Off" ? "" : part + " · "}${esc(nice(e.date || day))}</small></div></div><form method="dialog" data-kind="${type}" data-id="${e.id || ""}">
