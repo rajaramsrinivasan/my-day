@@ -101,10 +101,11 @@ function render() {
   if (tab === "day") $(".dates [aria-pressed=true]")?.scrollIntoView({ inline: "center", block: "nearest" });
 }
 
+const ICONS = { Morning: "🌅", Day: "☀️", Evening: "🌙", Extra: "➕" };
 function card(l, part, item, i) {
   const mine = l.filter((e) => item.match(e) || (e.type === "none" && e.what === item.no));
   const add = `data-ask="${part}:${i}"`;
-  return `<div class="card q"><b>${item.title}${mine.length ? " ✓" : ""}</b>
+  return `<div class="card q${item.type === "attack" ? " off" : ""}"><b>${item.title}${mine.length ? " ✓" : ""}</b>
     ${mine.map((e) => `<button class="${e.type}" data-edit="${e.id}">${e.type === "none" ? "" : `<b>${at(e)}</b> `}${esc(label(e))}</button>`).join("")}
     ${mine.length ? `<button class="more" ${add}>+ Add another</button>` :
       `<div class="grid"><button class="go ${item.no ? "" : "wide"}" ${add}>+ Add</button>${item.no ? `<button data-none="${item.no}">None</button>` : ""}</div>`}</div>`;
@@ -119,8 +120,8 @@ function dayView() {
     <label class="pick">Other date<input type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></label></header>
   <div class="pad"><div class="card"><b>${day === today() ? "Today" : "This day"}: ${filled(day)}% filled</b>${bar(filled(day))}</div>
   <div class="card water-row"><b>Water: ${water} glass${water === 1 ? "" : "es"}</b><button data-water>+ 1 glass</button></div>
-  ${PARTS.map(([part, items]) => `<h2>${part} · ${percent(l, items)}%</h2>${items.map((item, i) => card(l, part, item, i)).join("")}`).join("")}
-  <h2>Also, if you like</h2>${EXTRAS.map((item, i) => card(l, "Extra", item, i)).join("")}</div>`;
+  ${PARTS.map(([part, items]) => `<section class="${part}"><h2>${ICONS[part]} ${part} · ${percent(l, items)}%</h2>${items.map((item, i) => card(l, part, item, i)).join("")}</section>`).join("")}
+  <section class="Extra"><h2>${ICONS.Extra} Also, if you like</h2>${EXTRAS.map((item, i) => card(l, "Extra", item, i)).join("")}</section></div>`;
 }
 
 function historyView() {

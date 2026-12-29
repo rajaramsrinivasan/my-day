@@ -72,3 +72,18 @@ button.danger,.big{color:#FFB08F}.part button,nav button[aria-pressed=true]{colo
 .q .go{background:var(--main);color:#fff}.q .grid button:not(.go){border-color:#DADCEB}.q button.more{min-height:48px;background:transparent;border-color:#DADCEB}
 .food,.q>.food{background:#F6EEDC}.medicine{background:#F4E6EB}.phone,.people,.metime,.q>.none{background:#E8E9F6}.attack{background:#F8E4DA}.exercise,.breathing{background:#E0F0EA}.screen,.shower{background:#E2EDF7}
 @media (prefers-color-scheme:dark){.food,.q>.food{background:#4A3F22}.medicine{background:#4A2B38}.phone,.people,.metime,.q>.none{background:#343864}.attack{background:#55301F}.exercise,.breathing{background:#1F4339}.screen,.shower{background:#1F3A57}.q .go{background:#4F5FD0}.q .grid button:not(.go),.q button.more{border-color:#474C7A;background:transparent}}
+/* One colour for each part of the day. */
+section{display:flex;flex-direction:column;gap:10px}
+section h2{margin:12px 0 0;padding:10px 16px;border-radius:999px;background:var(--accent);color:#fff}
+.Morning{--tint:#FFF0C7;--accent:#8A5200}.Day{--tint:#DBEDFF;--accent:#0B5F99}
+.Evening{--tint:#EBE1FF;--accent:#5B35B0}.Extra{--tint:#DCF2E6;--accent:#0F6B4F}
+section .q{background:var(--tint);border-left:10px solid var(--accent)}
+section .q.off{--tint:#FCE1D6;--accent:#A6461F}
+section .q .go{background:var(--accent);color:#fff}
+section .q .grid button:not(.go),section .q button.more{background:#fff;border-color:var(--accent);color:var(--ink)}
+section .q>button[data-edit]{background:#fff}
+@media (prefers-color-scheme:dark){
+.Morning{--tint:#3D3118}.Day{--tint:#17324D}.Evening{--tint:#30265A}.Extra{--tint:#173B30}
+section .q.off{--tint:#4D291B}
+section .q .grid button:not(.go),section .q button.more,section .q>button[data-edit]{background:#22253F}
+}
