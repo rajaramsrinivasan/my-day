@@ -23,6 +23,7 @@ svg{width:28px;height:28px;flex:none}
 /* Home */
 header,.sky{background:linear-gradient(var(--sky),var(--dawn));border-radius:0 0 40px 40px;padding:calc(18px + env(safe-area-inset-top)) 16px 8px}
 header{padding-bottom:18px;text-align:center}
+.sky{padding-bottom:18px}
 .hi{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 6px}.hi p{font-weight:700;font-size:18px}
 .pick{position:relative;flex:none;width:56px;height:56px;border-radius:28px;background:var(--white);display:flex;align-items:center;justify-content:center}
 .pick input{position:absolute;inset:0;height:100%;opacity:0}
@@ -31,17 +32,11 @@ header{padding-bottom:18px;text-align:center}
 .dates b{display:block;font-size:20px}
 .dates button[aria-pressed=true]{background:var(--ink);color:#fff}
 .dates button:disabled{opacity:.4}
-.path{position:relative;width:100%;max-width:358px;height:196px;margin:8px auto 0}
-.curve{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-opacity:.4;stroke-width:3;stroke-dasharray:2 9;stroke-linecap:round}
-.node{position:absolute;transform:translate(-50%,-26px);display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;width:78px;min-height:0;font-size:15px}
-.node i{width:52px;height:52px;border-radius:50%;background:var(--white);display:flex;align-items:center;justify-content:center}
-.node.done i{background:var(--ink);color:#fff}
-.node.next{transform:translate(-50%,-32px)}.node.next i{width:64px;height:64px;background:var(--sun);color:var(--ink);box-shadow:0 0 0 8px #ffb61e55}
 .ask-next{display:flex;flex-direction:column;gap:10px}
 .water{display:flex;align-items:center;gap:14px;background:#DDF0FF;border-radius:28px;padding:12px 14px 12px 18px;color:var(--water)}
 .water b{flex:1;color:var(--ink);font-size:23px;font-weight:900}
 .water button{width:64px;height:64px;border-radius:32px;background:var(--water);color:#fff;display:flex;align-items:center;justify-content:center}
-.also{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.also{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .also button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:86px;padding:4px 2px;background:var(--white);font-size:15px;line-height:1.1;box-shadow:0 6px 16px #1f3a5f12}
 .also button.done{background:var(--ink);color:#fff}
 .faces{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:10px}
@@ -125,3 +120,16 @@ nav .plus svg{width:34px;height:34px}
 .line .stop{--tint:var(--hue)}
 .line .entry{color:var(--fg)}.line .dot{color:var(--fg)}.line .stop time{color:var(--ink)}
 .line .k-off .entry{border:0}
+/* Morning, day and evening boards */
+.band{border-radius:28px;padding:12px 8px 8px}
+.band.Morning{background:#F39C12;color:#14233B}.band.Day{background:#3498DB;color:#14233B}.band.Evening{background:#8E44AD;color:#fff}
+.band-head{display:flex;justify-content:space-between;align-items:center;padding:0 8px 8px}
+.band-head h3{margin:0}.band-head span{font-weight:900;font-size:16px;background:#fff;color:#14233B;border-radius:999px;padding:3px 12px}
+.dots-row{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}
+.moment{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;background:none;border:0;padding:4px 0;color:inherit;min-height:112px}
+.moment i{position:relative;width:64px;height:64px;border-radius:50%;background:#fff;color:#14233B;display:flex;align-items:center;justify-content:center;font-style:normal}
+.moment i svg{width:30px;height:30px}
+.moment em{position:absolute;right:-3px;bottom:-3px;width:26px;height:26px;border-radius:50%;background:#14233B;color:#fff;border:2px solid #fff;font-style:normal;font-size:17px;line-height:22px;text-align:center}
+.moment.done i{background:#14233B;color:#fff}.moment.done em{background:#2ECC71;color:#14233B}
+.moment.next i{box-shadow:0 0 0 5px #F1C40F}
+.moment b{font-size:15px;line-height:1.15;text-align:center}.moment small{font-size:15px;font-weight:700}

@@ -185,20 +185,33 @@ const keyItems = () => PARTS.flatMap(([, items]) => items);
 const GROUPS = () => [...PARTS, ["Extra", EXTRAS]];
 const itemAt = (key) => { const [p, i] = key.split(":"); return GROUPS().find(([x]) => x === p)[1][Number(i)]; };
 const mineOf = (l, item) => l.filter((e) => item.match(e) || (e.type === "none" && e.what === item.no));
-const PATH = [["Morning:0", "Sleep", "Sleep"], ["Morning:1", "Breakfast", "Breakfast"], ["Morning:2", "Medicine", "Medicines"], ["Day:0", "Lunch", "Lunch"], ["Evening:0", "Dinner", "Dinner"]];
-const ALSO = [["Day:1", "Snack", "Snacks"], ["Evening:1", "Phone calls", "Calls"], ["Evening:2", "Talking", "In person"], ["Evening:3", "Me time", "Me time"], ["Evening:4", "Off moment", "Off moment"],
-  ["Extra:0", "Exercise", "Exercise"], ["Extra:1", "Screen or TV", "Screen"], ["Extra:2", "Head bath", "Head bath"], ["Extra:3", "Note", "Note"]];
+// All the key moments in three bright rows; the rest are optional.
+const BOARD = [
+  ["Morning", [["Morning:0", "Sleep", "Sleep"], ["Morning:1", "Breakfast", "Breakfast"], ["Morning:2", "Medicine", "Medicines"]]],
+  ["Day", [["Day:0", "Lunch", "Lunch"], ["Day:1", "Snack", "Snacks"], ["Evening:1", "Phone calls", "Calls"]]],
+  ["Evening", [["Evening:0", "Dinner", "Dinner"], ["Evening:2", "Talking", "Talking"], ["Evening:3", "Me time", "Me time"], ["Evening:4", "Off moment", "Off moment"]]],
+];
+const ALSO = [["Extra:0", "Exercise", "Exercise"], ["Extra:1", "Screen or TV", "Screen"], ["Extra:2", "Head bath", "Head bath"], ["Extra:3", "Note", "Note"]];
 const NEXT = ["How did you sleep?", "What did you eat for breakfast?", "Did you take your medicines?", "What did you eat for lunch?", "Any snacks or munching?",
   "What did you eat for dinner?", "How many phone calls today?", "Did you talk with people for long?", "Any quiet time for yourself?", "Any off moment today?"];
 let later = [];
-function sunPath(l, next) {
-  const P0 = [30, 150], P1 = [179, -50], P2 = [328, 150];
-  const pt = (t, k) => (1 - t) ** 2 * P0[k] + 2 * (1 - t) * t * P1[k] + t * t * P2[k];
-  return `<div class="path"><svg class="curve" viewBox="0 0 358 196" preserveAspectRatio="none" aria-hidden="true"><path d="M30 150 Q179 -50 328 150"/></svg>${PATH.map(([key, look, name], i) => {
-    const t = [0.03, 0.25, 0.5, 0.75, 0.97][i], item = itemAt(key), mine = mineOf(l, item), e = mine[0];
-    const text = !e ? name : e.type === "none" ? "None" : (e.type === "sleep" ? ampm(e.wake) : at(e)).replace(/ [ap]m$/, "");
-    return `<button class="node${e ? " done" : ""}${item === next ? " next" : ""}" style="left:${pt(t, 0) / 3.58}%;top:${pt(t, 1)}px" data-row="${key}" aria-label="${name}${e ? ", filled, " + text : ", not filled"}"><i>${icon(LOOK[look][0])}</i>${text}</button>`;
-  }).join("")}</div>`;
+function shortValue(mine) {
+  const e = mine[0];
+  if (e.type === "none") return "None";
+  if (e.type === "phone") return `${e.calls || 1} call${(e.calls || 1) > 1 ? "s" : ""}`;
+  if (mine.length > 1) return `${mine.length} times`;
+  return (e.type === "sleep" ? ampm(e.wake) : at(e)).replace(/ [ap]m$/, "");
+}
+function board(l, next) {
+  return BOARD.map(([part, list]) => {
+    const n = list.filter(([key]) => !mineOf(l, itemAt(key)).length).length;
+    return `<section class="band ${part}"><div class="band-head"><h3>${part}</h3><span>${n ? `${n} to fill` : "✓ Done"}</span></div>
+      <div class="dots-row" style="--n:${list.length}">${list.map(([key, look, name]) => {
+        const item = itemAt(key), mine = mineOf(l, item);
+        return `<button class="moment${mine.length ? " done" : ""}${item === next ? " next" : ""}" data-row="${key}" aria-label="${name}, ${mine.length ? "filled, " + esc(shortValue(mine)) : "not filled"}">
+          <i>${icon(LOOK[look][0])}<em>${mine.length ? "✓" : "+"}</em></i><b>${name}</b><small>${mine.length ? esc(shortValue(mine)) : ""}</small></button>`;
+      }).join("")}</div></section>`;
+  }).join("");
 }
 function openRow(key) {
   const item = itemAt(key), mine = mineOf(on(day), item);
@@ -226,12 +239,12 @@ function dayView() {
   const key = next && GROUPS().flatMap(([p, items]) => items.map((x, i) => [x, `${p}:${i}`])).find(([x]) => x === next)[1];
   return `<div class="sky"><div class="hi"><div><h1>${greeting()}</h1><p>${esc(nice(day))} · ${all.length - left.length} of ${all.length} filled</p></div>
       <label class="pick">${icon("calendar-days")}<input type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></label></div>
-    <div class="dates">${dates.map((d) => `<button data-day="${d}" ${d > today() ? "disabled" : ""} aria-pressed="${d === day}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<b>${fromIso(d).getDate()}</b>${filled(d) === 100 ? "✓" : ""}</button>`).join("")}</div>
-    ${sunPath(l, next)}</div>
+    <div class="dates">${dates.map((d) => `<button data-day="${d}" ${d > today() ? "disabled" : ""} aria-pressed="${d === day}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<b>${fromIso(d).getDate()}</b>${filled(d) === 100 ? "✓" : ""}</button>`).join("")}</div></div>
   <div class="pad">${next ? `<div class="card ask-next"><h2>${NEXT[all.indexOf(next)]}</h2><button class="primary" data-row="${key}">Answer</button>
       <div class="two">${next.no ? `<button data-none="${next.no}">None today</button>` : ""}<button class="${next.no ? "" : "wide"}" data-later="${esc(next.title)}">Later</button></div>
       <button class="link" data-complete>Fill all ${left.length}, one by one</button></div>`
       : `<div class="card ask-next"><h2>Your day is complete</h2><p>Everything important is captured. Well done.</p></div>`}
+    ${board(l, next)}
     ${feelingCard(l)}
     <div class="water">${icon("glass-water")}<b>${water} glass${water === 1 ? "" : "es"}</b><button data-water aria-label="Add one glass of water">${icon("plus")}</button></div>
     <div class="also">${ALSO.map(([k, look, name]) => `<button class="${mineOf(l, itemAt(k)).length ? "done" : ""}" data-row="${k}" aria-label="${name}${mineOf(l, itemAt(k)).length ? ", filled" : ""}">${icon(LOOK[look][0])}<span>${name}</span></button>`).join("")}</div>
