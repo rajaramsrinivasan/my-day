@@ -615,5 +615,34 @@ const Drive = {
   },
 };
 
+/* While the page is open: refresh when left alone, and nudge if nothing has been filled for a while. */
+const IDLE = 15 * 60000, QUIET = 3 * 3600000, SNOOZE = 3600000;
+let touched = Date.now();
+for (const name of ["pointerdown", "keydown", "input", "scroll"]) document.addEventListener(name, () => (touched = Date.now()), { capture: true, passive: true });
+const remember = (key, value) => { try { if (value === undefined) return Number(localStorage.getItem(key)) || 0; localStorage.setItem(key, value); } catch {} return 0; };
+if (!remember("myday.since")) remember("myday.since", Date.now());
+function nudge() {
+  const now = Date.now(), hour = new Date().getHours();
+  const last = Math.max(remember("myday.since"), ...live().map((e) => e.updated));
+  // Never at night, never over a question that is being filled, and not once the day is complete.
+  if (sheet.open || hour < 7 || hour >= 22 || now - last < QUIET || now < remember("myday.snooze") || !missing(today()).length) return;
+  tab = "day"; day = today(); render();
+  sheet.innerHTML = `<div class="in"><div class="badge">${icon("alarm-clock")}</div><h2>Time is passing</h2>
+    <p>Nothing has been added for over ${Math.floor((now - last) / 3600000)} hours. Please enter your details while you still remember them.</p>
+    <button type="button" class="primary" data-complete>Fill now</button><button type="button" class="other" data-snooze>Remind me in 1 hour</button></div>`;
+  sheet.showModal();
+}
+function tick() {
+  if (document.hidden) return;
+  if (!sheet.open && Date.now() - touched >= IDLE) return location.reload();
+  nudge();
+}
+setInterval(tick, 60000);
+document.addEventListener("visibilitychange", tick);
+// Closing the nudge any way counts as "later", so it does not come straight back.
+sheet.addEventListener("close", () => { if (sheet.querySelector("[data-snooze]")) remember("myday.snooze", Date.now() + SNOOZE); });
+document.addEventListener("click", (ev) => { if (ev.target.closest("[data-snooze]")) sheet.close(); });
+
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 render();
+nudge();
