@@ -42,7 +42,7 @@ const EXTRAS = [
   q("Exercise or neck moves", (e) => e.type === "exercise" && !["Yoga", "Breathing"].includes(e.kind), "exercise", {}, "exercise"),
   once(q("Screen or TV", of("screen"), "screen")),
   once(q("Head bath", of("shower"), "shower")),
-  q("Note", of("note"), "note"),
+  once(q("Note", of("note"), "note")),
   q("Breathing exercise", (e) => e.type === "breathing" || (e.type === "exercise" && e.kind === "Breathing"), "breathing"),
   q("Yoga", (e) => e.type === "yoga" || (e.type === "exercise" && e.kind === "Yoga"), "yoga"),
   q("Meditation", of("meditation"), "meditation"),
@@ -282,7 +282,7 @@ function dayView() {
     ${board(l, next)}
     ${feelingCard(l)}
     <div class="water">${icon("glass-water")}<b>${water} glass${water === 1 ? "" : "es"}</b><button data-water aria-label="Add one glass of water">${icon("plus")}</button></div>
-    <button class="daynote" data-row="Extra:3">${icon("notebook-pen")}<span><b>Notes for the day</b>${esc(l.filter((e) => e.type === "note").map((e) => e.text).join(" · ") || "Anything else worth remembering?")}</span></button>
+    <button class="daynote" data-row="Extra:3">${icon("notebook-pen")}<span><b>Notes for the day</b>${esc(l.filter((e) => e.type === "note").map((e) => e.text).join("\n") || "Anything else worth remembering?")}</span></button>
     <h3>${day === today() ? "Your day so far" : "That day"}</h3>${timeline(l)}</div>`;
 }
 
@@ -454,7 +454,8 @@ const FIELDS = {
   sleep: (e) => { const d = e.date || day, eve = dayBefore(d), now = d === today();
     return timeField("bed", now ? `Last night (${esc(nice(eve))}), what time did you go to bed?` : `Went to bed on ${esc(nice(eve))} night`, e.bed || "", ["21:30", "22:00", "22:30", "23:00", "23:30", "00:00"]) +
       timeField("wake", now ? `Today (${esc(nice(d))}), what time did you wake up?` : `Woke up on ${esc(nice(d))} morning`, e.wake || "", ["05:30", "06:00", "06:30", "07:00", "07:30", "08:00"]); },
-  note: (e) => input("text", "Note", e.text ?? "", "required"),
+  note: (e) => { const all = on(e.date || day).filter((x) => x.type === "note").map((x) => x.text).join("\n");
+    return `<textarea id="f-text" name="text" rows="9" required aria-label="Notes for the day" placeholder="Write as much as you like about the day">${esc(all)}</textarea>`; },
   yoga: (e) => minutes(e.minutes || 20),
   meditation: (e) => minutes(e.minutes || 10),
   other: (e) => input("text", "What did you do?", e.text ?? "", "required"),
@@ -480,7 +481,7 @@ const TITLES = {
   Sleep: "Your sleep last night", Breakfast: "What did you eat for breakfast?", Lunch: "What did you eat for lunch?", Dinner: "What did you eat for dinner?",
   Snack: "Any snacks or drinks?", Drink: "Any snacks or drinks?", Medicine: "Which medicines did you take?", Talking: "How long did you talk in person?", "Phone calls": "How many calls today?",
   "Me time": "Any quiet time for yourself?", "Off moment": "Tell us about it", Exercise: "Any exercise or neck moves?", Breathing: "How long did you do breathing?",
-  "Screen or TV": "How long on each today?", "Head bath": "When was your head bath?", Note: "Anything else to note?",
+  "Screen or TV": "How long on each today?", "Head bath": "When was your head bath?", Note: "Notes for the day",
   Yoga: "How long was your yoga?", Meditation: "How long did you meditate?", "Other activity": "What else did you do?",
 };
 // The full-screen frame every question uses.
@@ -556,7 +557,7 @@ function form(type, entry) {
     eats(e.meal, e.text ?? "") + select("portion", "How much?", ["Small", "Normal", "Large"], e.portion || "Normal");
   const ask = type === "people" ? "What time was it?" : type === "attack" ? "What time did it happen?" : `What time was ${type === "food" ? word : "it"}?`;
   shell(name, e.date || day, `<h2>${name === "Sleep" && (e.date || day) !== today() ? "Your sleep the night before" : TITLES[name] || esc(name)}</h2><form method="dialog" data-kind="${type}" data-id="${e.id || ""}">
-    ${type === "attack" ? fields + timeField("time", ask, time, QUICK.Other) : fields + (type === "sleep" || type === "phone" || type === "screen" ? "" : timeField("time", ask, time, QUICK[name] || QUICK.Other))}
+    ${type === "attack" ? fields + timeField("time", ask, time, QUICK.Other) : fields + (["sleep", "phone", "screen", "note"].includes(type) ? "" : timeField("time", ask, time, QUICK[name] || QUICK.Other))}
     ${hint}<button class="primary">Save ${esc(word)}</button>
     ${e.id ? `<button type="button" class="other" data-delete="${e.id}">Delete</button>` : ""}</form>`);
 }
@@ -640,11 +641,13 @@ document.addEventListener("submit", (ev) => {
     if (!DEVICES.some(([id]) => f.elements[id].value !== "")) return (f.querySelector("#screen-empty").hidden = false);
     Object.assign(data, { minutes, kind: "", allday: true, time: "23:00" });
   }
+  if (type === "note") Object.assign(data, { allday: true, time: "23:00" });
   if (type === "sleep") data.time = data.wake;
   data.hour = Number(data.time.slice(0, 2));
   const old = entries.find((x) => x.id === f.dataset.id);
   if (old) Object.assign(old, data, { type, updated: Date.now() });
   else add({ ...data, type, date: day });
+  if (type === "note" && old) for (const x of on(old.date)) if (x.type === "note" && x !== old) Object.assign(x, { del: true, updated: Date.now() });
   // A real answer replaces an earlier "none" for the same question.
   const item = [...PARTS.flatMap(([, i]) => i), ...EXTRAS].find((i) => i.match({ ...data, type }));
   for (const x of on(old ? old.date : day)) if (x.type === "none" && item?.no === x.what) Object.assign(x, { del: true, updated: Date.now() });

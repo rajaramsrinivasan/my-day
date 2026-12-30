@@ -182,3 +182,6 @@ nav{border:1px solid #2A2A2A}
 .progress .arrow{width:52px;padding:0;font-size:18px}
 .progress + .sky{padding-top:12px}
 @media print{.progress{display:none}}
+textarea{width:100%;min-height:280px;resize:vertical;font:inherit;line-height:1.5;border-radius:22px;padding:14px 16px;background:#141414;border:2px solid #666;color:#fff}
+textarea:focus-visible{outline:4px solid var(--sun);outline-offset:2px}
+.daynote span,.line .k-note .entry span{white-space:pre-wrap}
