@@ -117,3 +117,11 @@ nav .plus svg{width:34px;height:34px}
 .card h4{margin:14px 0 0}
 .compare{margin-top:12px;background:var(--soft);border-radius:18px;padding:12px;font-weight:900;text-align:center}
 .row.mood{grid-template-columns:66px 1fr}.row.mood>span:last-child{text-align:left}
+/* The day list uses the full flat palette. Text is dark or white, whichever reads better on that colour. */
+.k-sleep{--hue:#34495E;--fg:#fff}.k-breakfast{--hue:#F1C40F;--fg:#14233B}.k-lunch{--hue:#2ECC71;--fg:#14233B}.k-dinner{--hue:#E67E22;--fg:#14233B}.k-snack{--hue:#F39C12;--fg:#14233B}
+.k-med{--hue:#8E44AD;--fg:#fff}.k-talk{--hue:#3498DB;--fg:#14233B}.k-call{--hue:#2980B9;--fg:#fff}
+.k-calm{--hue:#1ABC9C;--fg:#14233B}.k-move{--hue:#27AE60;--fg:#14233B}.k-screen{--hue:#D35400;--fg:#fff}
+.k-bath{--hue:#16A085;--fg:#14233B}.k-note{--hue:#95A5A6;--fg:#14233B}.k-off{--hue:#C0392B;--fg:#fff}.k-none{--hue:#BDC3C7;--fg:#14233B}
+.line .stop{--tint:var(--hue)}
+.line .entry{color:var(--fg)}.line .dot{color:var(--fg)}.line .stop time{color:var(--ink)}
+.line .k-off .entry{border:0}

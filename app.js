@@ -160,7 +160,7 @@ function timelineRow(e) {
   const none = e.type === "none";
   const name = none ? NONE_LOOK[e.what] || "Night medicine" : e.type === "sleep" ? "Woke up" : nameOf(e.type, e.meal);
   const look = LOOK[none ? name : nameOf(e.type, e.meal)] || LOOK.Medicine;
-  const kind = none ? "none" : e.type === "food" ? (MEALS.includes(e.meal) ? "meal" : "snack") : KIND[e.type];
+  const kind = none ? "none" : e.type === "food" ? (MEALS.includes(e.meal) ? e.meal.toLowerCase() : "snack") : KIND[e.type];
   return `<li class="stop k-${kind}"><span class="dot">${window.ICON_SVG[look[0]]}</span>${none || e.allday ? "" : `<time>${at(e)}</time>`}
     <button class="entry" data-edit="${e.id}"><b>${esc(name)}</b><span>${esc(none ? "None" : detail(e))}</span></button></li>`;
 }
