@@ -134,3 +134,10 @@ nav .plus svg{width:34px;height:34px}
 .moment.done i{background:#14233B;color:#fff}.moment.done em{background:#2ECC71;color:#14233B}
 .moment.next i{box-shadow:0 0 0 5px #F1C40F}
 .moment b{font-size:15px;line-height:1.15;text-align:center}.moment small{font-size:15px;font-weight:700}
+/* Feeling questions */
+.moods{display:grid;gap:10px}
+.moods button{display:flex;align-items:center;gap:16px;width:100%;min-height:64px;padding:8px 20px;border-radius:22px;border:0;background:#fff;color:#14233B;font-weight:900;font-size:22px}
+.moods button span{font-size:36px;line-height:1}
+.feel button{display:flex;flex-direction:column;gap:4px;align-items:center;min-height:84px}
+.feel button span{font-size:16px}.feel button b{font-size:21px}
+[data-moodbox] h2:focus{outline:none}

@@ -128,16 +128,34 @@ const moodAt = (l, when) => l.filter((e) => e.type === "mood" && whenOf(e) === w
 const face = (what) => FACES.find(([n]) => n === what)?.[1];
 function feelingCard(l) {
   const wake = moodAt(l, "wake")?.what, night = moodAt(l, "night")?.what;
-  const row = (when, title, now) => `<h4>${title}</h4><div class="faces" role="group" aria-label="${title}">${FACES.map(([name, pic]) =>
-    `<button data-mood="${name}" data-when="${when}" aria-pressed="${now === name}"><span aria-hidden="true">${pic}</span>${name}</button>`).join("")}</div>`;
+  const tile = (when, title, now) => `<button data-ask="${when}"><span>${title}</span><b>${now ? `${face(now)} ${now}` : "Not yet"}</b></button>`;
   const change = wake && night ? SCORE[night] - SCORE[wake] : null;
-  return `<div class="card"><h3>How did you feel?</h3>${row("wake", "When I woke up", wake)}${row("night", "Before sleep", night)}
-    ${change === null ? "" : `<p class="compare">${face(wake)} ${wake} → ${face(night)} ${night}<br>${change > 0 ? "The day ended better." : change < 0 ? "The day ended worse." : "About the same."}</p>`}</div>`;
+  return `<div class="card"><h3>How did you feel?</h3><div class="two feel">${tile("wake", "Woke up", wake)}${tile("night", "Before sleep", night)}</div>
+    ${change === null ? "" : `<p class="compare">${change > 0 ? "The day ended better." : change < 0 ? "The day ended worse." : "About the same."}</p>`}</div>`;
 }
-function setMood(what, when) {
-  const old = moodAt(on(day), when);
+// A day is complete only when the key moments and both feelings are in.
+const dayDone = (d) => filled(d) === 100 && !!moodAt(on(d), "wake") && !!moodAt(on(d), "night");
+function askMood(date, when, back) {
+  const title = when === "wake" ? "How did you feel when you woke up?" : date === today() ? "How did your day go?" : `How did ${nice(date)} go?`;
+  const hint = when === "wake" ? "One tap, then you can carry on." : "How you felt before going to sleep.";
+  sheet.innerHTML = `<div class="in" data-moodbox><p>${esc(nice(date))}</p><h2 tabindex="-1" autofocus>${esc(title)}</h2><p>${hint}</p>
+    <div class="moods">${FACES.map(([name, pic]) => `<button type="button" data-answer="${name}" data-when="${when}" data-date="${date}"><span aria-hidden="true">${pic}</span>${name}</button>`).join("")}</div>
+    ${back ? `<button type="button" class="other" data-nightlater>${back}</button>` : `<button type="button" class="other" data-sos>I am having an off moment</button>`}</div>`;
+  if (!sheet.open) sheet.showModal();
+}
+// What has to be asked before the main page: a missed evening first, then this morning.
+function gate() {
+  if (sheet.open || new Date().getHours() < 4) return;
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  const before = iso(d);
+  if (live().some((e) => e.date <= before) && !moodAt(on(before), "night")) return askMood(before, "night");
+  if (!moodAt(on(today()), "wake")) return askMood(today(), "wake");
+  if (new Date().getHours() >= 20 && !moodAt(on(today()), "night") && Date.now() >= remember("myday.night")) askMood(today(), "night", "My day is not over yet");
+}
+function setMood(what, when, date) {
+  const old = moodAt(on(date), when);
   const data = { what, when, hour: when === "wake" ? 0 : 23, time: when === "wake" ? "00:01" : "23:59" };
-  if (!old) return add({ type: "mood", date: day, ...data });
+  if (!old) return add({ type: "mood", date, ...data });
   Object.assign(old, data, { updated: Date.now() }); persist();
 }
 // The day so far: one colour and picture per kind of entry, split by time of day.
@@ -242,11 +260,12 @@ function dayView() {
   const key = next && GROUPS().flatMap(([p, items]) => items.map((x, i) => [x, `${p}:${i}`])).find(([x]) => x === next)[1];
   return `<div class="sky"><div class="hi"><div><h1>${greeting()}</h1><p>${esc(nice(day))} · ${all.length - left.length} of ${all.length} filled</p></div>
       <label class="pick">${icon("calendar-days")}<input type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></label></div>
-    <div class="dates">${dates.map((d) => `<button data-day="${d}" ${d > today() ? "disabled" : ""} aria-pressed="${d === day}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<b>${fromIso(d).getDate()}</b>${filled(d) === 100 ? "✓" : ""}</button>`).join("")}</div></div>
+    <div class="dates">${dates.map((d) => `<button data-day="${d}" ${d > today() ? "disabled" : ""} aria-pressed="${d === day}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<b>${fromIso(d).getDate()}</b>${dayDone(d) ? "✓" : ""}</button>`).join("")}</div></div>
   <div class="pad">${next ? `<div class="card ask-next"><h2>${NEXT[all.indexOf(next)]}</h2><button class="primary" data-row="${key}">Answer</button>
       <div class="two">${next.no ? `<button data-none="${next.no}">None today</button>` : ""}<button class="${next.no ? "" : "wide"}" data-later="${esc(next.title)}">Later</button></div>
       <button class="link" data-complete>Fill all ${left.length}, one by one</button></div>`
-      : `<div class="card ask-next"><h2>Your day is complete</h2><p>Everything important is captured. Well done.</p></div>`}
+      : dayDone(day) ? `<div class="card ask-next"><h2>Your day is complete</h2><p>Everything important is captured. Well done.</p></div>`
+      : `<div class="card ask-next"><h2>One last thing</h2><p>Your day is complete once you say how it went.</p><button class="primary" data-ask="night">How did your day go?</button></div>`}
     ${board(l, next)}
     ${feelingCard(l)}
     <div class="water">${icon("glass-water")}<b>${water} glass${water === 1 ? "" : "es"}</b><button data-water aria-label="Add one glass of water">${icon("plus")}</button></div>
@@ -296,7 +315,7 @@ function week() {
   for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); dates.push(iso(d)); }
   const wd = (d) => fromIso(d).toLocaleDateString("en-IN", { weekday: "short" });
   const ticks = `<div class="card"><b>Last 7 days, completed</b><div class="ticks">${dates.map((d) => {
-    const done = filled(d) === 100;
+    const done = dayDone(d);
     return `<span class="${done ? "done" : ""}" aria-label="${esc(nice(d))}: ${done ? "complete" : "not complete"}"><i>${done ? "✓" : ""}</i>${wd(d)}</span>`;
   }).join("")}</div></div>`;
   const chart = (title, types, none, value, fmt = dur) => {
@@ -332,7 +351,14 @@ function trendsView() {
   const rate = (set, test) => { const r = set.map(test).filter((x) => x !== null); return `${r.filter(Boolean).length} of ${r.length}`; };
   const body = bad.length < 3 ? `<div class="card">Clues appear after 3 days with an off moment. So far: ${bad.length}.</div>` :
     CLUES.map(([name, test]) => `<div class="card"><b>${name}</b><br>Off-moment days: <span class="big">${rate(bad, test)}</span><br>Other days: ${rate(good, test)}</div>`).join("");
-  return `<header><h1>Trends</h1></header><div class="pad">${week()}<h2>Possible causes</h2>${body}<div class="small">These are clues to discuss with a doctor, not a diagnosis.</div></div>`;
+  const worse = [], steady = [];
+  for (const d of days) {
+    const l = on(d), w = moodAt(l, "wake")?.what, n = moodAt(l, "night")?.what;
+    if (w && n) (SCORE[n] < SCORE[w] ? worse : steady).push(l);
+  }
+  const turn = worse.length < 3 ? `<div class="card">This appears after 3 days that ended worse than they began. So far: ${worse.length}.</div>` :
+    CLUES.filter(([name]) => !name.startsWith("Woke up")).map(([name, test]) => `<div class="card"><b>${name}</b><br>Days that ended worse: <span class="big">${rate(worse, test)}</span><br>Other days: ${rate(steady, test)}</div>`).join("");
+  return `<header><h1>Trends</h1></header><div class="pad">${week()}<h2>What made a day worse?</h2>${turn}<h2>Possible causes</h2>${body}<div class="small">These are clues to discuss with a doctor, not a diagnosis.</div></div>`;
 }
 
 function reportDays() {
@@ -483,6 +509,7 @@ function nextStep() {
 function finish() {
   guide = null; notice = "";
   const left = missing(day);
+  if (!left.length && !moodAt(on(day), "night")) return askMood(day, "night", "My day is not over yet");
   const water = on(day).filter((e) => e.type === "water").reduce((n, e) => n + e.glasses, 0);
   sheet.innerHTML = `<div class="in"><h2>${left.length ? "Saved for now" : "Your day is complete"}</h2>
     <p>${esc(nice(day))}: ${filled(day)}% filled. Water: ${water} glass${water === 1 ? "" : "es"}.</p>
@@ -490,7 +517,9 @@ function finish() {
     <button type="button" class="primary" data-close>Done</button></div>`;
   if (!sheet.open) sheet.showModal();
 }
-sheet.addEventListener("cancel", () => { guide = null; });
+// The required questions cannot be dismissed; if the phone closes one anyway, it comes back.
+sheet.addEventListener("cancel", (ev) => { if (sheet.querySelector("[data-sos]")) return ev.preventDefault(); guide = null; });
+sheet.addEventListener("close", () => { if (!sheet.open) gate(); });
 function form(type, entry) {
   const e = entry || {};
   const now = new Date();
@@ -529,7 +558,13 @@ document.addEventListener("click", async (ev) => {
   if (d.more) return form(itemAt(d.more).type, { ...itemAt(d.more).preset });
   if (d.formnone) { add({ type: "none", what: d.formnone, date: day, hour: 23 }); sheet.close(); return render(); }
   if (d.later) { later = [...later.filter((k) => k !== day + d.later), day + d.later]; if (missing(day).every((i) => later.includes(day + i.title))) later = [day + d.later]; return render(); }
-  if (d.mood) { setMood(d.mood, d.when); return render(); }
+  if (d.answer) {
+    setMood(d.answer, d.when, d.date); sheet.close(); render();
+    return toast(dayDone(d.date) ? "✓ Your day is complete" : "✓ Saved");
+  }
+  if (d.ask) return askMood(day, d.ask, "Go back");
+  if ("nightlater" in d) { remember("myday.night", Date.now() + SNOOZE); return sheet.close(); }
+  if ("sos" in d) { day = today(); tab = "day"; render(); return form("attack"); }
   if (d.tab) { tab = d.tab; if (tab === "day") day = today(); }
   else if (b.id === "attack") return form("attack");
   else if (d.day || d.open) { day = d.day || d.open; tab = "day"; }
@@ -665,7 +700,8 @@ function nudge() {
 }
 function tick() {
   if (document.hidden) return;
-  if (!sheet.open && Date.now() - touched >= IDLE) return location.reload();
+  if ((!sheet.open || sheet.querySelector("[data-moodbox]")) && Date.now() - touched >= IDLE) return location.reload();
+  gate();
   nudge();
 }
 setInterval(tick, 60000);
@@ -676,4 +712,5 @@ document.addEventListener("click", (ev) => { if (ev.target.closest("[data-snooze
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 render();
+gate();
 nudge();
