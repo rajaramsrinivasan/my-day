@@ -122,7 +122,7 @@ nav .plus svg{width:34px;height:34px}
 .line .k-off .entry{border:0}
 /* Morning, day and evening boards */
 .band{border-radius:28px;padding:12px 8px 8px}
-.band.meals{background:#F39C12;color:#14233B}.band.anytime{background:#8E44AD;color:#fff}
+.band.meals{background:#F39C12;color:#14233B}.band.health{background:#C0392B;color:#fff}.band.social{background:#3498DB;color:#14233B}.band.calm{background:#1ABC9C;color:#14233B}
 .band .dots-row{row-gap:10px}
 .band-head{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:0 8px 8px}
 .band-head h3{margin:0}.band-head span{font-weight:900;font-size:16px;background:#fff;color:#14233B;border-radius:999px;padding:3px 12px;white-space:nowrap}
@@ -170,3 +170,6 @@ input{border-color:#444}
 td,th{border-color:#444}
 nav{border:1px solid #2A2A2A}
 }
+.daynote{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 18px;border-radius:28px;background:var(--white);min-height:80px}
+.daynote span{display:flex;flex-direction:column;font-weight:600;font-size:17px;min-width:0;overflow-wrap:anywhere}
+.daynote b{font-size:21px;font-weight:900}
