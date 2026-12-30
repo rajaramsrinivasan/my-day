@@ -492,6 +492,50 @@ function shell(name, date, body) {
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
   sheet.querySelectorAll("input[id]").forEach(mark);
+  // Start on the question, so no button looks chosen.
+  const title = sheet.querySelector("h2");
+  if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
+}
+// The off moment has many questions, so show one at a time.
+let step = null;
+function stepper(editing) {
+  const f = sheet.querySelector("form"), kids = [...f.children], pages = [];
+  const warn = kids.find((k) => k.matches("p.warn"));
+  for (const k of kids) {
+    if (k === warn || k.matches("button")) continue;
+    // The tablet name sits with the tablet question.
+    if (k.matches("label, input")) pages[pages.length - 1].push(k);
+    else pages.push([k]);
+  }
+  const boxes = pages.map((list) => { const box = document.createElement("div"); box.className = "step"; box.append(...list); return box; });
+  boxes[0].append(warn);
+  const save = f.querySelector(".primary"), nav = document.createElement("div");
+  nav.className = "stepnav";
+  nav.innerHTML = `<button type="button" class="other" data-step="-1">Back</button><button type="button" class="primary" data-step="1">Next</button>`;
+  const count = document.createElement("div");
+  count.className = "stepcount";
+  f.prepend(count, ...boxes, nav);
+  let at = 0;
+  const show = (n) => {
+    at = Math.max(0, Math.min(n, boxes.length - 1));
+    boxes.forEach((b, i) => (b.hidden = i !== at));
+    const last = at === boxes.length - 1;
+    count.innerHTML = `<b>${at + 1} of ${boxes.length}</b><i>${boxes.map((_, i) => `<u class="${i <= at ? "on" : ""}"></u>`).join("")}</i>`;
+    nav.children[0].hidden = at === 0;
+    nav.children[1].hidden = last;
+    save.hidden = !last && !editing;
+    sheet.scrollTop = 0;
+  };
+  const next = () => { if ([...boxes[at].querySelectorAll("input")].every((i) => i.reportValidity())) show(at + 1); };
+  step = { move: (d) => (d > 0 ? next() : show(at - 1)) };
+  // A single choice moves on by itself. "Took a tablet" stays, to type its name.
+  f.addEventListener("click", (ev) => {
+    const r = ev.target;
+    if (r.type !== "radio" || ev.detail === 0 || (r.name === "tablet" && r.value === "Yes")) return;
+    const from = at;
+    setTimeout(() => { if (at === from && at < boxes.length - 1) show(at + 1); }, 250);
+  });
+  show(0);
 }
 
 const sheet = $("#sheet");
@@ -560,6 +604,7 @@ function form(type, entry) {
     ${type === "attack" ? fields + timeField("time", ask, time, QUICK.Other) : fields + (["sleep", "phone", "screen", "note"].includes(type) ? "" : timeField("time", ask, time, QUICK[name] || QUICK.Other))}
     ${hint}<button class="primary">Save ${esc(word)}</button>
     ${e.id ? `<button type="button" class="other" data-delete="${e.id}">Delete</button>` : ""}</form>`);
+  if (type === "attack") stepper(!!e.id);
 }
 
 /* Events */
@@ -584,6 +629,7 @@ document.addEventListener("click", async (ev) => {
   if (d.more) return form(itemAt(d.more).type, { ...itemAt(d.more).preset });
   if (d.formnone) { add({ type: "none", what: d.formnone, date: day, hour: 23 }); sheet.close(); return render(); }
   if (d.later) { later = [...later.filter((k) => k !== day + d.later), day + d.later]; if (missing(day).every((i) => later.includes(day + i.title))) later = [day + d.later]; return render(); }
+  if (d.step) return step.move(Number(d.step));
   if (d.answer) {
     setMood(d.answer, d.when, d.date); sheet.close(); render();
     return toast(dayDone(d.date) ? "✓ Your day is complete" : "✓ Saved");
