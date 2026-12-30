@@ -439,8 +439,7 @@ const FIELDS = {
   metime: (e) => minutes(e.minutes || 15),
   // A night spans two dates, so name both: bed time belongs to the evening before.
   sleep: (e) => { const d = e.date || day, eve = dayBefore(d), now = d === today();
-    return `<p class="warn">The night of ${esc(nice(eve))} to the morning of ${esc(nice(d))}.</p>` +
-      timeField("bed", now ? `Last night (${esc(nice(eve))}), what time did you go to bed?` : `Went to bed on ${esc(nice(eve))} night`, e.bed || "", ["21:30", "22:00", "22:30", "23:00", "23:30", "00:00"]) +
+    return timeField("bed", now ? `Last night (${esc(nice(eve))}), what time did you go to bed?` : `Went to bed on ${esc(nice(eve))} night`, e.bed || "", ["21:30", "22:00", "22:30", "23:00", "23:30", "00:00"]) +
       timeField("wake", now ? `Today (${esc(nice(d))}), what time did you wake up?` : `Woke up on ${esc(nice(d))} morning`, e.wake || "", ["05:30", "06:00", "06:30", "07:00", "07:30", "08:00"]); },
   note: (e) => input("text", "Note", e.text ?? "", "required"),
   attack: (e) => ask1("what", "What did you feel?", [["Head spinning", "Head or room spinning"], ["Headache", "Headache"], ["Not feeling right", "Not feeling right"]], e.what, true) +
