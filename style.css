@@ -1,6 +1,6 @@
 @font-face{font-family:Nunito;src:url(fonts/nunito.woff2) format("woff2");font-weight:200 1000;font-display:swap}
 @font-face{font-family:Fraunces;src:url(fonts/fraunces.woff2) format("woff2");font-weight:100 900;font-display:swap}
-/* Always light, so a phone in dark mode does not flatten the design. */
+/* Base colours; the dark theme at the end of this file overrides them. */
 :root{color-scheme:light;--ink:#1F3A5F;--page:#F4F8FC;--white:#fff;--soft:#EAF0F8;--sun:#FFB61E;--sky:#A9D6FF;--dawn:#FFE3B8;--mut:#4F607C;--water:#1565C0;--q:#4B2FA6;--qink:#2B1B5C;--pick:#FFD166;--alert:#C0392B;--ok:#16806A}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:20px/1.35 Nunito,system-ui,sans-serif;padding-bottom:calc(130px + env(safe-area-inset-bottom))}
@@ -141,3 +141,22 @@ nav .plus svg{width:34px;height:34px}
 .feel button{display:flex;flex-direction:column;gap:4px;align-items:center;min-height:84px}
 .feel button span{font-size:16px}.feel button b{font-size:21px}
 [data-moodbox] h2:focus{outline:none}
+/* Dark theme: easier on the eyes, with the activity colours kept bright. */
+@media screen{
+:root{color-scheme:dark;--ink:#E8EEF9;--page:#0E1524;--white:#1A2337;--soft:#27324B;--mut:#A9B6CE;--sky:#152447;--dawn:#2F2347;--water:#2E86E0;--q:#17122F}
+.primary,.dates button[aria-pressed=true],.also button.done{background:var(--ink);color:#0E1524}
+.dates button{background:#ffffff14}
+.card{box-shadow:none}
+.water{background:#152C4A}
+input{border-color:#3D4A68}
+.line::before{background:#3D4A68}.line .part::before{border-color:#5A6B8F}
+.line .gap{color:#FF8A7A;border-color:#7A3B36}
+.big{color:#FF7A6B}
+td,th{border-color:#3D4A68}
+nav{box-shadow:0 10px 30px #0008}
+button.chip[aria-pressed=true],.chip input:checked+span{background:var(--pick);color:#1B1240;border-color:var(--pick)}
+dialog .primary{background:var(--pick);color:#1B1240}
+.badge{color:#1B1240}
+.moods button{background:#2A2350;color:#fff}
+.moment i{background:#F2F5FA}.moment.done i{background:#14233B}
+}
