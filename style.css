@@ -114,3 +114,6 @@ nav .plus{width:64px;height:64px;border-radius:32px;background:var(--alert);colo
 nav .plus svg{width:34px;height:34px}
 [hidden]{display:none!important}
 @media print{nav,.noprint,header,#toast{display:none!important}body{background:#fff;padding:0;font-size:14px}main{max-width:none}.card{box-shadow:none}}
+.card h4{margin:14px 0 0}
+.compare{margin-top:12px;background:var(--soft);border-radius:18px;padding:12px;font-weight:900;text-align:center}
+.row.mood{grid-template-columns:66px 1fr}.row.mood>span:last-child{text-align:left}

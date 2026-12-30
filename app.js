@@ -49,7 +49,7 @@ const filled = (d) => percent(on(d), PARTS.flatMap(([, items]) => items));
 const bar = (pct) => `<span class="bar"><span style="width:${pct}%"></span></span>`;
 const clock = (e) => e.time || `${pad(e.hour)}:00`;
 const ampm = (t) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${pad(m)} ${h < 12 ? "am" : "pm"}`; };
-const at = (e) => (e.allday ? "All day" : ampm(clock(e)));
+const at = (e) => (e.type === "mood" ? (whenOf(e) === "wake" ? "On waking" : "Before sleep") : e.allday ? "All day" : ampm(clock(e)));
 const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
 let entries = load();
@@ -102,7 +102,7 @@ function label(e) {
     case "sleep": return `Woke up. Slept ${dur(minutesSlept(e))} (${ampm(e.bed)} to ${ampm(e.wake)})`;
     case "attack": return attackText(e);
     case "none": return NONE[e.what];
-    case "mood": return `Feeling: ${e.what}`;
+    case "mood": return `Felt ${e.what.toLowerCase()}`;
     default: return e.text;
   }
 }
@@ -121,17 +121,24 @@ function greeting() {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
+// Feeling is asked twice: on waking and before sleep, so the two can be compared.
+const SCORE = { Great: 5, Good: 4, Okay: 3, Low: 2, Bad: 1 };
+const whenOf = (e) => e.when || (e.hour < 12 ? "wake" : "night");
+const moodAt = (l, when) => l.filter((e) => e.type === "mood" && whenOf(e) === when).sort((x, y) => y.updated - x.updated)[0];
+const face = (what) => FACES.find(([n]) => n === what)?.[1];
 function feelingCard(l) {
-  const mood = l.find((e) => e.type === "mood")?.what;
-  return `<div class="card"><b>${day === today() ? "How are you feeling?" : "How did you feel?"}</b><div class="faces">${FACES.map(([name, face]) =>
-    `<button data-mood="${name}" aria-pressed="${mood === name}"><span aria-hidden="true">${face}</span>${name}</button>`).join("")}</div></div>`;
+  const wake = moodAt(l, "wake")?.what, night = moodAt(l, "night")?.what;
+  const row = (when, title, now) => `<h4>${title}</h4><div class="faces" role="group" aria-label="${title}">${FACES.map(([name, pic]) =>
+    `<button data-mood="${name}" data-when="${when}" aria-pressed="${now === name}"><span aria-hidden="true">${pic}</span>${name}</button>`).join("")}</div>`;
+  const change = wake && night ? SCORE[night] - SCORE[wake] : null;
+  return `<div class="card"><h3>How did you feel?</h3>${row("wake", "When I woke up", wake)}${row("night", "Before sleep", night)}
+    ${change === null ? "" : `<p class="compare">${face(wake)} ${wake} → ${face(night)} ${night}<br>${change > 0 ? "The day ended better." : change < 0 ? "The day ended worse." : "About the same."}</p>`}</div>`;
 }
-function setMood(what) {
-  const old = on(day).find((e) => e.type === "mood");
-  const h = day === today() ? new Date().getHours() : 12;
-  const m = day === today() ? new Date().getMinutes() : 0;
-  if (!old) return add({ type: "mood", what, date: day, hour: h, time: `${pad(h)}:${pad(m)}` });
-  Object.assign(old, { what, updated: Date.now() }); persist();
+function setMood(what, when) {
+  const old = moodAt(on(day), when);
+  const data = { what, when, hour: when === "wake" ? 0 : 23, time: when === "wake" ? "00:01" : "23:59" };
+  if (!old) return add({ type: "mood", date: day, ...data });
+  Object.assign(old, data, { updated: Date.now() }); persist();
 }
 // The day so far: one colour and picture per kind of entry, split by time of day.
 const KIND = { sleep: "sleep", medicine: "med", phone: "call", people: "talk", metime: "calm", exercise: "move", breathing: "move", screen: "screen", shower: "bath", note: "note", attack: "off" };
@@ -225,9 +232,9 @@ function dayView() {
       <div class="two">${next.no ? `<button data-none="${next.no}">None today</button>` : ""}<button class="${next.no ? "" : "wide"}" data-later="${esc(next.title)}">Later</button></div>
       <button class="link" data-complete>Fill all ${left.length}, one by one</button></div>`
       : `<div class="card ask-next"><h2>Your day is complete</h2><p>Everything important is captured. Well done.</p></div>`}
+    ${feelingCard(l)}
     <div class="water">${icon("glass-water")}<b>${water} glass${water === 1 ? "" : "es"}</b><button data-water aria-label="Add one glass of water">${icon("plus")}</button></div>
     <div class="also">${ALSO.map(([k, look, name]) => `<button class="${mineOf(l, itemAt(k)).length ? "done" : ""}" data-row="${k}" aria-label="${name}${mineOf(l, itemAt(k)).length ? ", filled" : ""}">${icon(LOOK[look][0])}<span>${name}</span></button>`).join("")}</div>
-    ${feelingCard(l)}
     <h3>${day === today() ? "Your day so far" : "That day"}</h3>${timeline(l)}</div>`;
 }
 
@@ -263,7 +270,7 @@ const CLUES = [
   ["Talking over 2 hours", (l) => l.filter((e) => e.type === "phone" || e.type === "people").reduce((n, e) => n + e.minutes, 0) > 120],
   ["No me time", (l) => l.some((e) => e.type === "metime") ? false : l.some((e) => e.type === "none" && e.what === "metime") ? true : null],
   ["Slept less than 6 hours", (l) => { const s = l.filter((e) => e.type === "sleep"); return s.length ? s.reduce((n, e) => n + minutesSlept(e), 0) < 360 : null; }],
-  ["Felt low or bad", (l) => { const m = l.find((e) => e.type === "mood"); return m ? ["Low", "Bad"].includes(m.what) : null; }],
+  ["Woke up feeling low or bad", (l) => { const m = moodAt(l, "wake"); return m ? ["Low", "Bad"].includes(m.what) : null; }],
   ["Head bath", (l) => l.some((e) => e.type === "shower")],
   ["Screen or TV over 3 hours", (l) => l.filter((e) => e.type === "screen").reduce((n, e) => n + e.minutes, 0) > 180],
   ["Had dairy", (l) => { const f = l.filter((e) => e.type === "food"); return f.length ? f.some((e) => DAIRY.test(e.text)) : null; }],
@@ -289,7 +296,11 @@ function week() {
       <span class="bar"><span style="width:${vals[i] === null ? 0 : (100 * vals[i]) / top}%"></span></span>
       <span>${vals[i] === null ? "–" : vals[i] ? fmt(vals[i]) : "None"}</span></div>`).join("")}</div>`;
   };
-  return ticks + chart("Sleep", ["sleep"], null, minutesSlept) + chart("Number of phone calls", ["phone"], "calls", (e) => e.calls || 1, String) +
+  const feel = `<div class="card"><b>Waking → before sleep</b>${dates.map((d) => {
+    const l = on(d), w = moodAt(l, "wake")?.what, n = moodAt(l, "night")?.what;
+    return `<div class="row mood"><span>${wd(d)}${l.some((e) => e.type === "attack") ? " ⚠️" : ""}</span><span>${w ? `${face(w)} ${w}` : "–"} → ${n ? `${face(n)} ${n}` : "–"}</span></div>`;
+  }).join("")}</div>`;
+  return ticks + feel + chart("Sleep", ["sleep"], null, minutesSlept) + chart("Number of phone calls", ["phone"], "calls", (e) => e.calls || 1, String) +
     chart("Time on calls", ["phone"], "calls", (e) => e.minutes) +
     chart("Talking in person", ["people"], "talk", (e) => e.minutes) +
     chart("Me time", ["metime"], "metime", (e) => e.minutes) + `<div class="small">⚠️ marks a day with an off moment. A dash means not filled.</div>`;
@@ -494,7 +505,7 @@ document.addEventListener("click", async (ev) => {
   if (d.more) return form(itemAt(d.more).type, { ...itemAt(d.more).preset });
   if (d.formnone) { add({ type: "none", what: d.formnone, date: day, hour: 23 }); sheet.close(); return render(); }
   if (d.later) { later = [...later.filter((k) => k !== day + d.later), day + d.later]; if (missing(day).every((i) => later.includes(day + i.title))) later = [day + d.later]; return render(); }
-  if (d.mood) { setMood(d.mood); return render(); }
+  if (d.mood) { setMood(d.mood, d.when); return render(); }
   if (d.tab) { tab = d.tab; if (tab === "day") day = today(); }
   else if (b.id === "attack") return form("attack");
   else if (d.day || d.open) { day = d.day || d.open; tab = "day"; }
