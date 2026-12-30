@@ -141,8 +141,8 @@ function timelineRow(e) {
   const name = none ? NONE_LOOK[e.what] || "Night medicine" : e.type === "sleep" ? "Woke up" : nameOf(e.type, e.meal);
   const look = LOOK[none ? name : nameOf(e.type, e.meal)] || LOOK.Medicine;
   const kind = none ? "none" : e.type === "food" ? (MEALS.includes(e.meal) ? "meal" : "snack") : KIND[e.type];
-  return `<li><button class="entry k-${kind}" data-edit="${e.id}"><span class="dot">${window.ICON_SVG[look[0]]}</span>
-    <span class="what"><span class="head-line"><b>${esc(name)}</b>${none ? "" : `<time>${at(e)}</time>`}</span><span>${esc(none ? "None" : detail(e))}</span></span></button></li>`;
+  return `<li class="stop k-${kind}"><span class="dot">${window.ICON_SVG[look[0]]}</span>${none ? "" : `<time>${at(e)}</time>`}
+    <button class="entry" data-edit="${e.id}"><b>${esc(name)}</b><span>${esc(none ? "None" : detail(e))}</span></button></li>`;
 }
 function timeline(l) {
   const rows = l.filter((e) => !["water", "mood"].includes(e.type));
@@ -158,7 +158,7 @@ function timeline(l) {
     }
     part.push(timelineRow(e));
   }
-  return Object.entries(groups).filter(([, list]) => list.length).map(([title, list]) => `<h4>${title}</h4><ol class="line">${list.join("")}</ol>`).join("");
+  return `<ol class="line">${Object.entries(groups).filter(([, list]) => list.length).map(([title, list]) => `<li class="part">${title}</li>${list.join("")}`).join("")}</ol>`;
 }
 const icon = (n) => window.ICON_SVG[n];
 const keyItems = () => PARTS.flatMap(([, items]) => items);
