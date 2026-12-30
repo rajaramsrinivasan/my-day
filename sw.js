@@ -1,8 +1,8 @@
-// Network first, so updates show at once; cached copy when offline.
-const CACHE = "journal-v1";
+// Network first and always revalidated, so updates arrive together; cached copy when offline.
+const CACHE = "journal-v2";
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then((r) => {
+  e.respondWith(fetch(e.request.url, { cache: "no-cache" }).then((r) => {
     if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
     return r;
   }).catch(() => caches.match(e.request, { ignoreSearch: true })));
