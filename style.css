@@ -122,9 +122,10 @@ nav .plus svg{width:34px;height:34px}
 .line .k-off .entry{border:0}
 /* Morning, day and evening boards */
 .band{border-radius:28px;padding:12px 8px 8px}
-.band.Morning{background:#F39C12;color:#14233B}.band.Day{background:#3498DB;color:#14233B}.band.Evening{background:#8E44AD;color:#fff}
-.band-head{display:flex;justify-content:space-between;align-items:center;padding:0 8px 8px}
-.band-head h3{margin:0}.band-head span{font-weight:900;font-size:16px;background:#fff;color:#14233B;border-radius:999px;padding:3px 12px}
+.band.meals{background:#F39C12;color:#14233B}.band.anytime{background:#8E44AD;color:#fff}
+.band .dots-row{row-gap:10px}
+.band-head{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:0 8px 8px}
+.band-head h3{margin:0}.band-head span{font-weight:900;font-size:16px;background:#fff;color:#14233B;border-radius:999px;padding:3px 12px;white-space:nowrap}
 .dots-row{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}
 .moment{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;background:none;border:0;padding:4px 0;color:inherit;min-height:112px}
 .moment i{position:relative;width:64px;height:64px;border-radius:50%;background:#fff;color:#14233B;display:flex;align-items:center;justify-content:center;font-style:normal}

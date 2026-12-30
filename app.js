@@ -188,9 +188,9 @@ const itemAt = (key) => { const [p, i] = key.split(":"); return GROUPS().find(([
 const mineOf = (l, item) => l.filter((e) => item.match(e) || (e.type === "none" && e.what === item.no));
 // All the key moments in three bright rows; the rest are optional.
 const BOARD = [
-  ["Morning", [["Morning:0", "Sleep", "Sleep"], ["Morning:1", "Breakfast", "Breakfast"], ["Morning:2", "Medicine", "Medicines"]]],
-  ["Day", [["Day:0", "Lunch", "Lunch"], ["Day:1", "Snack", "Snacks"], ["Evening:1", "Phone calls", "Calls"]]],
-  ["Evening", [["Evening:0", "Dinner", "Dinner"], ["Evening:2", "Talking", "Talking"], ["Evening:3", "Me time", "Me time"], ["Evening:4", "Off moment", "Off moment"]]],
+  ["Sleep and meals", "meals", 4, [["Morning:0", "Sleep", "Sleep"], ["Morning:1", "Breakfast", "Breakfast"], ["Day:0", "Lunch", "Lunch"], ["Evening:0", "Dinner", "Dinner"]]],
+  ["Any time of day", "anytime", 3, [["Morning:2", "Medicine", "Medicines"], ["Day:1", "Snack", "Snacks"], ["Evening:1", "Phone calls", "Calls"],
+    ["Evening:2", "Talking", "Talking"], ["Evening:3", "Me time", "Me time"], ["Evening:4", "Off moment", "Off moment"]]],
 ];
 const ALSO = [["Extra:0", "Exercise", "Exercise"], ["Extra:1", "Screen or TV", "Screen"], ["Extra:2", "Head bath", "Head bath"], ["Extra:3", "Note", "Note"]];
 const NEXT = ["How did you sleep?", "What did you eat for breakfast?", "Did you take your medicines?", "What did you eat for lunch?", "Any snacks or munching?",
@@ -205,13 +205,14 @@ function shortValue(mine) {
   return (e.type === "sleep" ? ampm(e.wake) : at(e)).replace(/ [ap]m$/, "");
 }
 function board(l, next) {
-  return BOARD.map(([part, list]) => {
+  return BOARD.map(([part, tone, cols, list]) => {
     const n = list.filter(([key]) => !mineOf(l, itemAt(key)).length).length;
-    return `<section class="band ${part}"><div class="band-head"><h3>${part}</h3><span>${n ? `${n} to fill` : "✓ Done"}</span></div>
-      <div class="dots-row" style="--n:${list.length}">${list.map(([key, look, name]) => {
+    return `<section class="band ${tone}"><div class="band-head"><h3>${part}</h3><span>${n ? `${n} to fill` : "✓ Done"}</span></div>
+      <div class="dots-row" style="--n:${cols}">${list.map(([key, look, name]) => {
         const item = itemAt(key), mine = mineOf(l, item);
-        return `<button class="moment${mine.length ? " done" : ""}${item === next ? " next" : ""}" data-row="${key}" aria-label="${name}, ${mine.length ? "filled, " + esc(shortValue(mine)) : "not filled"}">
-          <i>${icon(LOOK[look][0])}<em>${mine.length ? "✓" : "+"}</em></i><b>${name}</b><small>${mine.length ? esc(shortValue(mine)) : ""}</small></button>`;
+        const again = mine.length && !item.once && mine[0].type !== "none";
+        return `<button class="moment${mine.length ? " done" : ""}${item === next ? " next" : ""}" data-row="${key}" aria-label="${name}, ${mine.length ? "filled, " + esc(shortValue(mine)) : "not filled"}${again ? ", add another" : ""}">
+          <i>${icon(LOOK[look][0])}<em>${mine.length && !again ? "✓" : "+"}</em></i><b>${name}</b><small>${mine.length ? esc(shortValue(mine)) : ""}</small></button>`;
       }).join("")}</div></section>`;
   }).join("");
 }
