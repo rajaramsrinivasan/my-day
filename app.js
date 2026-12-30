@@ -39,7 +39,7 @@ const PARTS = [
 ];
 const EXTRAS = [
   q("Exercise, yoga or neck moves", of("exercise", "breathing"), "exercise", {}, "exercise"),
-  q("Screen or TV", of("screen"), "screen"),
+  once(q("Screen or TV", of("screen"), "screen")),
   once(q("Head bath", of("shower"), "shower")),
   q("Note", of("note"), "note"),
 ];
@@ -96,7 +96,7 @@ function label(e) {
     case "breathing": return `Breathing, ${dur(e.minutes)}`;
     case "shower": return "Head bath";
     case "phone": return `Phone: ${callText(e)}`;
-    case "screen": return `${e.kind}, ${dur(e.minutes)}`;
+    case "screen": return screenText(e);
     case "people": return `Talking in person, ${dur(e.minutes)}`;
     case "metime": return `Me time, ${dur(e.minutes)}`;
     case "sleep": return `Woke up. Slept ${dur(minutesSlept(e))} (${ampm(e.bed)} to ${ampm(e.wake)})`;
@@ -150,7 +150,8 @@ function detail(e) {
     case "sleep": return `Slept ${dur(minutesSlept(e))}, from ${ampm(e.bed)}`;
     case "phone": return callText(e);
     case "people": return `In person, ${dur(e.minutes)}`;
-    case "exercise": case "screen": return `${e.kind}, ${dur(e.minutes)}`;
+    case "exercise": return `${e.kind}, ${dur(e.minutes)}`;
+    case "screen": return screenText(e);
     case "breathing": case "metime": return dur(e.minutes);
     case "shower": return "Done";
     default: return label(e);
@@ -198,6 +199,7 @@ let later = [];
 function shortValue(mine) {
   const e = mine[0];
   if (e.type === "none") return "None";
+  if (e.type === "screen") return dur(mine.reduce((n, x) => n + x.minutes, 0));
   if (e.type === "phone") return `${e.calls || 1} call${(e.calls || 1) > 1 ? "s" : ""}`;
   if (mine.length > 1) return `${mine.length} times`;
   return (e.type === "sleep" ? ampm(e.wake) : at(e)).replace(/ [ap]m$/, "");
@@ -384,6 +386,9 @@ const EATS = {
 };
 const eats = (meal, value) => `<fieldset><legend>Tap what you had</legend>${adders("text", usualItems((x) => x.type === "food" && x.meal === meal, EATS[meal] || EATS.Snack))}
   <input id="f-text" name="text" value="${esc(value)}" required placeholder="Or type here" aria-label="What you had"></fieldset>`;
+const DEVICES = [["phone", "Phone", ["Phone screen", "Social media"]], ["tv", "TV", ["TV", "Movie"]], ["laptop", "Laptop", ["Laptop"]]];
+// "Phone 1 hr, TV 30 min". Older entries have one kind and one total.
+const screenText = (e) => DEVICES.filter(([id]) => e[id]).map(([id, label]) => `${label} ${dur(e[id])}`).join(", ") || `${e.kind || "Screen"}, ${dur(e.minutes || 0)}`;
 const FIELDS = {
   food: (e) => select("meal", "Which one?", ["Snack", "Drink"], e.meal) + eats("Snack", e.text ?? "") + select("portion", "How much?", ["Small", "Normal", "Large"], e.portion || "Normal"),
   water: (e) => `<label for="f-glasses">How many glasses?</label><input id="f-glasses" name="glasses" type="number" min="1" max="20" required value="${e.glasses || 1}">`,
@@ -396,7 +401,12 @@ const FIELDS = {
     <input id="f-calls" name="calls" type="number" inputmode="numeric" min="1" max="200" required value="${e.calls || (e.minutes ? 1 : "")}" placeholder="Or type the number" aria-label="Number of calls"></fieldset>
     <fieldset><legend>A usual call lasts</legend>${setters("avg", [[2, "2 min"], [5, "5 min"], [10, "10 min"], [15, "15 min"], [30, "30 min"], [60, "1 hour"]])}
     <input id="f-avg" name="avg" type="number" inputmode="numeric" min="1" max="600" required value="${e.avg || e.minutes || ""}" placeholder="Or type minutes" aria-label="Minutes in a usual call"></fieldset>`,
-  screen: (e) => select("kind", "What?", ["Phone screen", "Social media", "Laptop", "TV", "Movie"], e.kind) + minutes(e.minutes || 60),
+  // One box per device, so each gets its own total for the day.
+  screen: (e) => DEVICES.map(([id, label, kinds]) => {
+    const now = e[id] ?? (kinds.includes(e.kind) ? e.minutes : "");
+    return `<fieldset><legend>${label}</legend>${setters(id, [[0, "None"], [15, "15 min"], [30, "30 min"], [60, "1 hour"], [120, "2 hours"], [180, "3 hours"]])}
+      <input id="f-${id}" name="${id}" type="number" inputmode="numeric" min="0" max="1440" value="${now}" placeholder="Or type minutes" aria-label="Minutes on ${label}"></fieldset>`;
+  }).join("") + `<p class="warn" id="screen-empty" hidden>Tap a time for at least one, or tap Go back.</p>`,
   people: (e) => minutes(e.minutes),
   metime: (e) => minutes(e.minutes || 15),
   sleep: (e) => timeField("bed", "Went to bed", e.bed || "", ["21:30", "22:00", "22:30", "23:00", "23:30", "00:00"]) + timeField("wake", "Woke up", e.wake || "", ["05:30", "06:00", "06:30", "07:00", "07:30", "08:00"]),
@@ -423,7 +433,7 @@ const TITLES = {
   Sleep: "How did you sleep?", Breakfast: "What did you eat for breakfast?", Lunch: "What did you eat for lunch?", Dinner: "What did you eat for dinner?",
   Snack: "Any snacks or drinks?", Drink: "Any snacks or drinks?", Medicine: "Which medicines did you take?", Talking: "How long did you talk in person?", "Phone calls": "How many calls today?",
   "Me time": "Any quiet time for yourself?", "Off moment": "Tell us about it", Exercise: "Any exercise or neck moves?", Breathing: "How long did you do breathing?",
-  "Screen or TV": "How long on a screen?", "Head bath": "When was your head bath?", Note: "Anything else to note?",
+  "Screen or TV": "How long on each today?", "Head bath": "When was your head bath?", Note: "Anything else to note?",
 };
 // The full-screen frame every question uses.
 function shell(name, date, body) {
@@ -494,7 +504,7 @@ function form(type, entry) {
     eats(e.meal, e.text ?? "") + select("portion", "How much?", ["Small", "Normal", "Large"], e.portion || "Normal");
   const ask = type === "people" ? "What time was it?" : type === "attack" ? "What time did it happen?" : `What time was ${type === "food" ? word : "it"}?`;
   shell(name, e.date || day, `<h2>${TITLES[name] || esc(name)}</h2><form method="dialog" data-kind="${type}" data-id="${e.id || ""}">
-    ${type === "attack" ? fields + timeField("time", ask, time, QUICK.Other) : fields + (type === "sleep" || type === "phone" ? "" : timeField("time", ask, time, QUICK[name] || QUICK.Other))}
+    ${type === "attack" ? fields + timeField("time", ask, time, QUICK.Other) : fields + (type === "sleep" || type === "phone" || type === "screen" ? "" : timeField("time", ask, time, QUICK[name] || QUICK.Other))}
     ${hint}<button class="primary">Save ${esc(word)}</button>
     ${e.id ? `<button type="button" class="other" data-delete="${e.id}">Delete</button>` : ""}</form>`);
 }
@@ -562,6 +572,13 @@ document.addEventListener("submit", (ev) => {
   for (const k of ["minutes", "glasses", "calls", "avg"]) if (k in data) data[k] = Number(data[k]);
   let type = f.dataset.kind;
   if (type === "phone") Object.assign(data, { minutes: data.calls * data.avg, allday: true, time: "23:00" });
+  if (type === "screen") {
+    for (const [id] of DEVICES) data[id] = Number(data[id]) || 0;
+    const minutes = DEVICES.reduce((n, [id]) => n + data[id], 0);
+    // All "None" is a real answer; all left blank is not.
+    if (!DEVICES.some(([id]) => f.elements[id].value !== "")) return (f.querySelector("#screen-empty").hidden = false);
+    Object.assign(data, { minutes, kind: "", allday: true, time: "23:00" });
+  }
   if (type === "sleep") data.time = data.wake;
   data.hour = Number(data.time.slice(0, 2));
   const old = entries.find((x) => x.id === f.dataset.id);
