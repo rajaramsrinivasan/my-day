@@ -160,3 +160,13 @@ dialog .primary{background:var(--pick);color:#1B1240}
 .moods button{background:#2A2350;color:#fff}
 .moment i{background:#F2F5FA}.moment.done i{background:#14233B}
 }
+/* True black: neutral greys, no blue or purple tint. */
+@media screen{
+:root{--ink:#F2F2F2;--page:#000;--white:#121212;--soft:#222;--mut:#B4B4B4;--sky:#000;--dawn:#000;--q:#000}
+.primary,.dates button[aria-pressed=true],.also button.done{color:#000}
+.water,.moods button{background:#161616}
+input{border-color:#444}
+.line::before{background:#383838}.line .part::before{border-color:#666}
+td,th{border-color:#444}
+nav{border:1px solid #2A2A2A}
+}
