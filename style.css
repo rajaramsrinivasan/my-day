@@ -173,3 +173,12 @@ nav{border:1px solid #2A2A2A}
 .daynote{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 18px;border-radius:28px;background:var(--white);min-height:80px}
 .daynote span{display:flex;flex-direction:column;font-weight:600;font-size:17px;min-width:0;overflow-wrap:anywhere}
 .daynote b{font-size:21px;font-weight:900}
+/* Progress stays at the top while scrolling. */
+.progress{position:sticky;top:0;z-index:4;display:flex;gap:8px;align-items:center;background:var(--page);padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid #2A2A2A}
+.progress button{min-height:52px;border:0;border-radius:18px}
+.progress [data-next]{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px;text-align:left;font-size:16px;padding:6px 14px}
+.progress b{font-size:19px;font-weight:900}
+.progress i{display:flex;gap:3px;width:100%}.progress u{flex:1;height:8px;border-radius:4px;background:#555}.progress u.on{background:#2ECC71}
+.progress .arrow{width:52px;padding:0;font-size:18px}
+.progress + .sky{padding-top:12px}
+@media print{.progress{display:none}}

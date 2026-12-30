@@ -266,7 +266,12 @@ function dayView() {
   const next = left.find((i) => !later.includes(day + i.title)) || left[0];
   const water = l.filter((e) => e.type === "water").reduce((n, e) => n + e.glasses, 0);
   const key = next && GROUPS().flatMap(([p, items]) => items.map((x, i) => [x, `${p}:${i}`])).find(([x]) => x === next)[1];
-  return `<div class="sky"><div class="hi"><div><h1>${greeting()}</h1><p>${esc(nice(day))} · ${all.length - left.length} of ${all.length} filled</p></div>
+  const got = all.length - left.length;
+  return `<div class="progress"><button data-next aria-label="${got} of ${all.length} filled. Go to the next one">
+      <span><b>${got} of ${all.length}</b> ${left.length ? "filled" : "✓ all filled"}${day === today() ? "" : ` · ${esc(nice(day))}`}</span>
+      <i>${all.map((x) => `<u class="${answered(l, x) ? "on" : ""}"></u>`).join("")}</i></button>
+    <button class="arrow" data-scroll="-1" aria-label="Scroll up">▲</button><button class="arrow" data-scroll="1" aria-label="Scroll down">▼</button></div>
+  <div class="sky"><div class="hi"><div><h1>${greeting()}</h1><p>${esc(nice(day))} · ${all.length - left.length} of ${all.length} filled</p></div>
       <label class="pick">${icon("calendar-days")}<input type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></label></div>
     <div class="dates">${dates.map((d) => `<button data-day="${d}" ${d > today() ? "disabled" : ""} aria-pressed="${d === day}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<b>${fromIso(d).getDate()}</b>${dayDone(d) ? "✓" : ""}</button>`).join("")}</div></div>
   <div class="pad">${next ? `<div class="card ask-next"><h2>${all.indexOf(next) ? NEXT[all.indexOf(next)] : day === today() ? "How did you sleep last night?" : `How did you sleep on the night of ${esc(nice(dayBefore(day)))}?`}</h2><button class="primary" data-row="${key}">Answer</button>
@@ -561,6 +566,9 @@ document.addEventListener("click", async (ev) => {
   const b = ev.target.closest("button");
   if (!b) return;
   const d = b.dataset;
+  const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  if (d.scroll) return window.scrollBy({ top: Number(d.scroll) * window.innerHeight * 0.7, behavior });
+  if ("next" in d) return document.querySelector(".moment.next")?.scrollIntoView({ block: "center", behavior });
   if ("complete" in d) { guide = new Set(); notice = ""; return nextStep(); }
   if (d.skip) { guide.add(d.skip); notice = "Skipped"; return nextStep(); }
   if (d.guidenone) { notice = `✓ ${NONE[d.guidenone]}`; add({ type: "none", what: d.guidenone, date: day, hour: 23 }); render(); return nextStep(); }
