@@ -261,7 +261,7 @@ function dayView() {
   return `<div class="sky"><div class="hi"><div><h1>${greeting()}</h1><p>${esc(nice(day))} · ${all.length - left.length} of ${all.length} filled</p></div>
       <label class="pick">${icon("calendar-days")}<input type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></label></div>
     <div class="dates">${dates.map((d) => `<button data-day="${d}" ${d > today() ? "disabled" : ""} aria-pressed="${d === day}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<b>${fromIso(d).getDate()}</b>${dayDone(d) ? "✓" : ""}</button>`).join("")}</div></div>
-  <div class="pad">${next ? `<div class="card ask-next"><h2>${NEXT[all.indexOf(next)]}</h2><button class="primary" data-row="${key}">Answer</button>
+  <div class="pad">${next ? `<div class="card ask-next"><h2>${all.indexOf(next) ? NEXT[all.indexOf(next)] : day === today() ? "How did you sleep last night?" : `How did you sleep on the night of ${esc(nice(dayBefore(day)))}?`}</h2><button class="primary" data-row="${key}">Answer</button>
       <div class="two">${next.no ? `<button data-none="${next.no}">None today</button>` : ""}<button class="${next.no ? "" : "wide"}" data-later="${esc(next.title)}">Later</button></div>
       <button class="link" data-complete>Fill all ${left.length}, one by one</button></div>`
       : dayDone(day) ? `<div class="card ask-next"><h2>Your day is complete</h2><p>Everything important is captured. Well done.</p></div>`
@@ -416,6 +416,7 @@ const eats = (meal, value) => `<fieldset><legend>Tap what you had</legend>${adde
 const DEVICES = [["phone", "Phone", ["Phone screen", "Social media"]], ["tv", "TV", ["TV", "Movie"]], ["laptop", "Laptop", ["Laptop"]]];
 // "Phone 1 hr, TV 30 min". Older entries have one kind and one total.
 const screenText = (e) => DEVICES.filter(([id]) => e[id]).map(([id, label]) => `${label} ${dur(e[id])}`).join(", ") || `${e.kind || "Screen"}, ${dur(e.minutes || 0)}`;
+const dayBefore = (d) => { const x = fromIso(d); x.setDate(x.getDate() - 1); return iso(x); };
 const FIELDS = {
   food: (e) => select("meal", "Which one?", ["Snack", "Drink"], e.meal) + eats("Snack", e.text ?? "") + select("portion", "How much?", ["Small", "Normal", "Large"], e.portion || "Normal"),
   water: (e) => `<label for="f-glasses">How many glasses?</label><input id="f-glasses" name="glasses" type="number" min="1" max="20" required value="${e.glasses || 1}">`,
@@ -436,7 +437,11 @@ const FIELDS = {
   }).join("") + `<p class="warn" id="screen-empty" hidden>Tap a time for at least one, or tap Go back.</p>`,
   people: (e) => minutes(e.minutes),
   metime: (e) => minutes(e.minutes || 15),
-  sleep: (e) => timeField("bed", "Went to bed", e.bed || "", ["21:30", "22:00", "22:30", "23:00", "23:30", "00:00"]) + timeField("wake", "Woke up", e.wake || "", ["05:30", "06:00", "06:30", "07:00", "07:30", "08:00"]),
+  // A night spans two dates, so name both: bed time belongs to the evening before.
+  sleep: (e) => { const d = e.date || day, eve = dayBefore(d), now = d === today();
+    return `<p class="warn">The night of ${esc(nice(eve))} to the morning of ${esc(nice(d))}.</p>` +
+      timeField("bed", now ? `Last night (${esc(nice(eve))}), what time did you go to bed?` : `Went to bed on ${esc(nice(eve))} night`, e.bed || "", ["21:30", "22:00", "22:30", "23:00", "23:30", "00:00"]) +
+      timeField("wake", now ? `Today (${esc(nice(d))}), what time did you wake up?` : `Woke up on ${esc(nice(d))} morning`, e.wake || "", ["05:30", "06:00", "06:30", "07:00", "07:30", "08:00"]); },
   note: (e) => input("text", "Note", e.text ?? "", "required"),
   attack: (e) => ask1("what", "What did you feel?", [["Head spinning", "Head or room spinning"], ["Headache", "Headache"], ["Not feeling right", "Not feeling right"]], e.what, true) +
     ask1("severity", "How bad?", same(["Mild", "Medium", "Severe"]), e.severity) +
@@ -457,7 +462,7 @@ const QUICK = {
   Medicine: ["08:00", "09:00", "10:00", "14:00", "20:00", "21:00"], Other: ["07:00", "09:00", "13:00", "17:00", "19:00", "21:00"],
 };
 const TITLES = {
-  Sleep: "How did you sleep?", Breakfast: "What did you eat for breakfast?", Lunch: "What did you eat for lunch?", Dinner: "What did you eat for dinner?",
+  Sleep: "Your sleep last night", Breakfast: "What did you eat for breakfast?", Lunch: "What did you eat for lunch?", Dinner: "What did you eat for dinner?",
   Snack: "Any snacks or drinks?", Drink: "Any snacks or drinks?", Medicine: "Which medicines did you take?", Talking: "How long did you talk in person?", "Phone calls": "How many calls today?",
   "Me time": "Any quiet time for yourself?", "Off moment": "Tell us about it", Exercise: "Any exercise or neck moves?", Breathing: "How long did you do breathing?",
   "Screen or TV": "How long on each today?", "Head bath": "When was your head bath?", Note: "Anything else to note?",
@@ -533,7 +538,7 @@ function form(type, entry) {
   if (type === "food" && MEALS.includes(e.meal)) fields = `<input type="hidden" name="meal" value="${esc(e.meal)}">` +
     eats(e.meal, e.text ?? "") + select("portion", "How much?", ["Small", "Normal", "Large"], e.portion || "Normal");
   const ask = type === "people" ? "What time was it?" : type === "attack" ? "What time did it happen?" : `What time was ${type === "food" ? word : "it"}?`;
-  shell(name, e.date || day, `<h2>${TITLES[name] || esc(name)}</h2><form method="dialog" data-kind="${type}" data-id="${e.id || ""}">
+  shell(name, e.date || day, `<h2>${name === "Sleep" && (e.date || day) !== today() ? "Your sleep the night before" : TITLES[name] || esc(name)}</h2><form method="dialog" data-kind="${type}" data-id="${e.id || ""}">
     ${type === "attack" ? fields + timeField("time", ask, time, QUICK.Other) : fields + (type === "sleep" || type === "phone" || type === "screen" ? "" : timeField("time", ask, time, QUICK[name] || QUICK.Other))}
     ${hint}<button class="primary">Save ${esc(word)}</button>
     ${e.id ? `<button type="button" class="other" data-delete="${e.id}">Delete</button>` : ""}</form>`);
