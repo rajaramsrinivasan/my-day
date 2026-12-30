@@ -271,13 +271,13 @@ function dayView() {
       <span><b>${got} of ${all.length}</b> ${left.length ? "filled" : "✓ all filled"}${day === today() ? "" : ` · ${esc(nice(day))}`}</span>
       <i>${all.map((x) => `<u class="${answered(l, x) ? "on" : ""}"></u>`).join("")}</i></button>
     <button class="arrow" data-scroll="-1" aria-label="Scroll up">▲</button><button class="arrow" data-scroll="1" aria-label="Scroll down">▼</button></div>
-  <div class="sky"><div class="hi"><div><h1>${greeting()}</h1><p>${esc(nice(day))} · ${all.length - left.length} of ${all.length} filled</p></div>
+  <div class="sky"><div class="hi"><div><h1>${greeting()}</h1><p>${esc(nice(day))}</p></div>
       <label class="pick">${icon("calendar-days")}<input type="date" id="jump" max="${today()}" value="${day}" aria-label="Pick any date"></label></div>
     <div class="dates">${dates.map((d) => `<button data-day="${d}" ${d > today() ? "disabled" : ""} aria-pressed="${d === day}" aria-label="${esc(nice(d))}">${fromIso(d).toLocaleDateString("en-IN", { weekday: "narrow" })}<b>${fromIso(d).getDate()}</b>${dayDone(d) ? "✓" : ""}</button>`).join("")}</div></div>
-  <div class="pad">${next ? `<div class="card ask-next"><h2>${all.indexOf(next) ? NEXT[all.indexOf(next)] : day === today() ? "How did you sleep last night?" : `How did you sleep on the night of ${esc(nice(dayBefore(day)))}?`}</h2><button class="primary" data-row="${key}">Answer</button>
+  <div class="pad">${next ? `<div class="card ask-next"><span class="tab">Next question</span><div class="ask-head"><i>${icon(LOOK[BOARD.flatMap((b) => b[3]).find(([k]) => k === key)[1]][0])}</i><h2>${all.indexOf(next) ? NEXT[all.indexOf(next)] : day === today() ? "How did you sleep last night?" : `How did you sleep on the night of ${esc(nice(dayBefore(day)))}?`}</h2></div><button class="primary" data-row="${key}">Answer</button>
       <div class="two">${next.no ? `<button data-none="${next.no}">None today</button>` : ""}<button class="${next.no ? "" : "wide"}" data-later="${esc(next.title)}">Later</button></div>
       <button class="link" data-complete>Fill all ${left.length}, one by one</button></div>`
-      : dayDone(day) ? `<div class="card ask-next"><h2>Your day is complete</h2><p>Everything important is captured. Well done.</p></div>`
+      : dayDone(day) ? `<div class="card ask-next complete"><h2>Your day is complete</h2><p>Everything important is captured. Well done.</p></div>`
       : `<div class="card ask-next"><h2>One last thing</h2><p>Your day is complete once you say how it went.</p><button class="primary" data-ask="night">How did your day go?</button></div>`}
     ${board(l, next)}
     ${feelingCard(l)}
