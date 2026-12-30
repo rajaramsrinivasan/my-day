@@ -120,18 +120,45 @@ function setMood(what) {
   if (!old) return add({ type: "mood", what, date: day, hour: h, time: `${pad(h)}:${pad(m)}` });
   Object.assign(old, { what, updated: Date.now() }); persist();
 }
+// The day so far: one colour and picture per kind of entry, split by time of day.
+const KIND = { sleep: "sleep", medicine: "med", phone: "talk", people: "talk", metime: "calm", exercise: "move", breathing: "move", screen: "screen", shower: "bath", note: "note", attack: "off" };
+const NONE_LOOK = { snack: "Snack", talk: "Talking", metime: "Me time", exercise: "Exercise", medicine: "Medicine", offmoment: "Off moment" };
+function detail(e) {
+  switch (e.type) {
+    case "food": return `${e.text} (${e.portion})`;
+    case "medicine": case "note": return e.text;
+    case "sleep": return `Slept ${dur(minutesSlept(e))}, from ${ampm(e.bed)}`;
+    case "phone": return `On the phone, ${dur(e.minutes)}`;
+    case "people": return `In person, ${dur(e.minutes)}`;
+    case "exercise": case "screen": return `${e.kind}, ${dur(e.minutes)}`;
+    case "breathing": case "metime": return dur(e.minutes);
+    case "shower": return "Done";
+    default: return label(e);
+  }
+}
+function timelineRow(e) {
+  const none = e.type === "none";
+  const name = none ? NONE_LOOK[e.what] || "Night medicine" : e.type === "sleep" ? "Woke up" : nameOf(e.type, e.meal);
+  const look = LOOK[none ? name : nameOf(e.type, e.meal)] || LOOK.Medicine;
+  const kind = none ? "none" : e.type === "food" ? (MEALS.includes(e.meal) ? "meal" : "snack") : KIND[e.type];
+  return `<li><button class="entry k-${kind}" data-edit="${e.id}"><span class="dot">${window.ICON_SVG[look[0]]}</span>
+    <span class="what"><span class="head-line"><b>${esc(name)}</b>${none ? "" : `<time>${at(e)}</time>`}</span><span>${esc(none ? "None" : detail(e))}</span></span></button></li>`;
+}
 function timeline(l) {
   const rows = l.filter((e) => !["water", "mood"].includes(e.type));
   if (!rows.length) return `<div class="card">Nothing added yet.</div>`;
   let ate = null;
-  return `<ol class="line">${rows.map((e) => {
-    let gap = "";
+  const groups = { Morning: [], Afternoon: [], Evening: [], "Marked as none": [] };
+  for (const e of rows) {
+    if (e.type === "none") { groups["Marked as none"].push(timelineRow(e)); continue; }
+    const hour = Number(clock(e).slice(0, 2)), part = groups[hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening"];
     if (e.type === "food" && MEALS.includes(e.meal)) {
-      if (ate !== null && mins(clock(e)) - ate > 300) gap = `<li class="gap">${dur(mins(clock(e)) - ate)} between meals</li>`;
+      if (ate !== null && mins(clock(e)) - ate > 300) part.push(`<li class="gap">${dur(mins(clock(e)) - ate)} between meals</li>`);
       ate = mins(clock(e));
     }
-    return `${gap}<li><b>${e.type === "none" ? "" : at(e)}</b><button class="${e.type}" data-edit="${e.id}">${esc(label(e))}</button></li>`;
-  }).join("")}</ol>`;
+    part.push(timelineRow(e));
+  }
+  return Object.entries(groups).filter(([, list]) => list.length).map(([title, list]) => `<h4>${title}</h4><ol class="line">${list.join("")}</ol>`).join("");
 }
 const icon = (n) => window.ICON_SVG[n];
 const keyItems = () => PARTS.flatMap(([, items]) => items);

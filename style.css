@@ -46,10 +46,20 @@ header{padding-bottom:18px;text-align:center}
 .also button.done{background:var(--ink);color:#fff}
 .faces{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:10px}
 .faces button{padding:4px 0;font-size:15px;min-height:76px}.faces span{display:block;font-size:30px}
-.line{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
-.line li{border-left:4px solid var(--sky);padding-left:12px}
-.line button{display:block;width:100%;text-align:left;background:var(--white);overflow-wrap:anywhere}
-.line .gap{border-left-style:dashed;color:var(--alert);font-weight:800}
+h4{margin:6px 0 -4px;font-size:19px;font-weight:900;color:var(--mut)}
+.line{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.line .entry{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 14px 12px 12px;border:0;border-radius:24px;background:var(--tint)}
+.dot{flex:none;width:52px;height:52px;border-radius:18px;background:var(--hue);color:#fff;display:flex;align-items:center;justify-content:center}
+.what{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-weight:600;font-size:18px;overflow-wrap:anywhere}
+.head-line{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:8px}
+.head-line b{font-size:21px;font-weight:900}
+.head-line time{font-weight:900;font-size:18px;color:var(--hue)}
+.k-sleep{--hue:#4338A8;--tint:#E4E2F8}.k-meal{--hue:#B34700;--tint:#FFE6D1}.k-snack{--hue:#855D00;--tint:#FFF0BF}
+.k-med{--hue:#B0225F;--tint:#FBDDEA}.k-talk{--hue:#7B2D9B;--tint:#F0DFF6}.k-calm{--hue:#0E7265;--tint:#D5F1EC}
+.k-move{--hue:#2E7D32;--tint:#DDF0DC}.k-screen{--hue:#1565C0;--tint:#DBEBFC}.k-bath{--hue:#00718F;--tint:#D6F0F7}
+.k-note{--hue:#4F607C;--tint:#E6EBF3}.k-none{--hue:#66748C;--tint:#FFFFFF}
+.line .k-off{--hue:#B3261E;--tint:#FBDAD6;border:3px solid var(--hue)}
+.gap{font-weight:900;color:var(--alert);text-align:center;border:3px dashed #E2A79F;border-radius:18px;padding:8px}
 
 /* One question fills the screen */
 dialog{width:100%;max-width:100%;height:100%;height:100dvh;max-height:100dvh;margin:0;border:0;padding:0;background:var(--q);color:#fff;color-scheme:dark}
