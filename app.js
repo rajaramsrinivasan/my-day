@@ -16,7 +16,7 @@ const TYPES = {
 const DAIRY = /milk|curd|paneer|cheese|butter|ghee|yog(h)?urt|lassi|payasam/i;
 const PROTEIN = /egg|fish|chicken|mutton|meat|dal|dhal|sambar|paneer|curd|milk|bean|chickpea|chana|sprout|soya|tofu|nut|idli|dosa/i;
 
-const NONE = { snack: "No snacks today", talk: "No long talking today", metime: "No me time today", exercise: "No exercise today", medicine: "No medicine today", nightmed: "No night medicine", offmoment: "No off moment today" };
+const NONE = { snack: "No snacks today", talk: "No long talking in person today", calls: "No phone calls today", metime: "No me time today", exercise: "No exercise today", medicine: "No medicine today", nightmed: "No night medicine", offmoment: "No off moment today" };
 // The day is a short list of key moments. Each answer records its own time, so irregular habits show up.
 const meal = (name) => (e) => e.type === "food" && e.meal === name;
 const of = (...types) => (e) => types.includes(e.type);
@@ -32,7 +32,8 @@ const PARTS = [
     q("Snacks or munching", (e) => e.type === "food" && ["Snack", "Drink"].includes(e.meal), "food", { meal: "Snack" }, "snack")]],
   ["Evening", [
     once(q("Dinner", meal("Dinner"), "food", { meal: "Dinner" })),
-    q("Long talking, phone or in person", of("phone", "people"), "people", {}, "talk"),
+    once(q("Phone calls", of("phone"), "phone", {}, "calls")),
+    q("Talking in person", of("people"), "people", {}, "talk"),
     q("Me time, doing nothing", of("metime"), "metime", {}, "metime"),
     q("Any off moment?", of("attack"), "attack", {}, "offmoment")]],
 ];
@@ -48,7 +49,7 @@ const filled = (d) => percent(on(d), PARTS.flatMap(([, items]) => items));
 const bar = (pct) => `<span class="bar"><span style="width:${pct}%"></span></span>`;
 const clock = (e) => e.time || `${pad(e.hour)}:00`;
 const ampm = (t) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${pad(m)} ${h < 12 ? "am" : "pm"}`; };
-const at = (e) => ampm(clock(e));
+const at = (e) => (e.allday ? "All day" : ampm(clock(e)));
 const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
 let entries = load();
@@ -74,6 +75,8 @@ const minutesSlept = (e) => {
 };
 const dur = (min) => (min >= 60 ? `${Math.floor(min / 60)} hr ${min % 60 ? (min % 60) + " min" : ""}` : `${min} min`).trim();
 
+// Calls are counted for the whole day: how many, and how long a usual one lasts.
+const callText = (e) => (e.calls ? `${e.calls} call${e.calls > 1 ? "s" : ""}, about ${dur(e.avg)} each` : dur(e.minutes));
 function label(e) {
   switch (e.type) {
     case "food": return `${e.meal}: ${e.text} (${e.portion})`;
@@ -82,7 +85,7 @@ function label(e) {
     case "exercise": return `${e.kind}, ${dur(e.minutes)}`;
     case "breathing": return `Breathing, ${dur(e.minutes)}`;
     case "shower": return "Head bath";
-    case "phone": return `Phone talk, ${dur(e.minutes)}`;
+    case "phone": return `Phone: ${callText(e)}`;
     case "screen": return `${e.kind}, ${dur(e.minutes)}`;
     case "people": return `Talking in person, ${dur(e.minutes)}`;
     case "metime": return `Me time, ${dur(e.minutes)}`;
@@ -121,14 +124,14 @@ function setMood(what) {
   Object.assign(old, { what, updated: Date.now() }); persist();
 }
 // The day so far: one colour and picture per kind of entry, split by time of day.
-const KIND = { sleep: "sleep", medicine: "med", phone: "talk", people: "talk", metime: "calm", exercise: "move", breathing: "move", screen: "screen", shower: "bath", note: "note", attack: "off" };
-const NONE_LOOK = { snack: "Snack", talk: "Talking", metime: "Me time", exercise: "Exercise", medicine: "Medicine", offmoment: "Off moment" };
+const KIND = { sleep: "sleep", medicine: "med", phone: "call", people: "talk", metime: "calm", exercise: "move", breathing: "move", screen: "screen", shower: "bath", note: "note", attack: "off" };
+const NONE_LOOK = { snack: "Snack", talk: "Talking", calls: "Phone calls", metime: "Me time", exercise: "Exercise", medicine: "Medicine", offmoment: "Off moment" };
 function detail(e) {
   switch (e.type) {
     case "food": return `${e.text} (${e.portion})`;
     case "medicine": case "note": return e.text;
     case "sleep": return `Slept ${dur(minutesSlept(e))}, from ${ampm(e.bed)}`;
-    case "phone": return `On the phone, ${dur(e.minutes)}`;
+    case "phone": return callText(e);
     case "people": return `In person, ${dur(e.minutes)}`;
     case "exercise": case "screen": return `${e.kind}, ${dur(e.minutes)}`;
     case "breathing": case "metime": return dur(e.minutes);
@@ -141,16 +144,16 @@ function timelineRow(e) {
   const name = none ? NONE_LOOK[e.what] || "Night medicine" : e.type === "sleep" ? "Woke up" : nameOf(e.type, e.meal);
   const look = LOOK[none ? name : nameOf(e.type, e.meal)] || LOOK.Medicine;
   const kind = none ? "none" : e.type === "food" ? (MEALS.includes(e.meal) ? "meal" : "snack") : KIND[e.type];
-  return `<li class="stop k-${kind}"><span class="dot">${window.ICON_SVG[look[0]]}</span>${none ? "" : `<time>${at(e)}</time>`}
+  return `<li class="stop k-${kind}"><span class="dot">${window.ICON_SVG[look[0]]}</span>${none || e.allday ? "" : `<time>${at(e)}</time>`}
     <button class="entry" data-edit="${e.id}"><b>${esc(name)}</b><span>${esc(none ? "None" : detail(e))}</span></button></li>`;
 }
 function timeline(l) {
   const rows = l.filter((e) => !["water", "mood"].includes(e.type));
   if (!rows.length) return `<div class="card">Nothing added yet.</div>`;
   let ate = null;
-  const groups = { Morning: [], Afternoon: [], Evening: [], "Marked as none": [] };
+  const groups = { Morning: [], Afternoon: [], Evening: [], "Whole day": [], "Marked as none": [] };
   for (const e of rows) {
-    if (e.type === "none") { groups["Marked as none"].push(timelineRow(e)); continue; }
+    if (e.type === "none" || e.allday) { groups[e.allday ? "Whole day" : "Marked as none"].push(timelineRow(e)); continue; }
     const hour = Number(clock(e).slice(0, 2)), part = groups[hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening"];
     if (e.type === "food" && MEALS.includes(e.meal)) {
       if (ate !== null && mins(clock(e)) - ate > 300) part.push(`<li class="gap">${dur(mins(clock(e)) - ate)} between meals</li>`);
@@ -166,10 +169,10 @@ const GROUPS = () => [...PARTS, ["Extra", EXTRAS]];
 const itemAt = (key) => { const [p, i] = key.split(":"); return GROUPS().find(([x]) => x === p)[1][Number(i)]; };
 const mineOf = (l, item) => l.filter((e) => item.match(e) || (e.type === "none" && e.what === item.no));
 const PATH = [["Morning:0", "Sleep", "Sleep"], ["Morning:1", "Breakfast", "Breakfast"], ["Morning:2", "Medicine", "Medicines"], ["Day:0", "Lunch", "Lunch"], ["Evening:0", "Dinner", "Dinner"]];
-const ALSO = [["Day:1", "Snack", "Snacks"], ["Evening:1", "Talking", "Talking"], ["Evening:2", "Me time", "Me time"], ["Evening:3", "Off moment", "Off moment"],
+const ALSO = [["Day:1", "Snack", "Snacks"], ["Evening:1", "Phone calls", "Calls"], ["Evening:2", "Talking", "In person"], ["Evening:3", "Me time", "Me time"], ["Evening:4", "Off moment", "Off moment"],
   ["Extra:0", "Exercise", "Exercise"], ["Extra:1", "Screen or TV", "Screen"], ["Extra:2", "Head bath", "Head bath"], ["Extra:3", "Note", "Note"]];
 const NEXT = ["How did you sleep?", "What did you eat for breakfast?", "Did you take your medicines?", "What did you eat for lunch?", "Any snacks or munching?",
-  "What did you eat for dinner?", "Did you talk for a long time?", "Any quiet time for yourself?", "Any off moment today?"];
+  "What did you eat for dinner?", "How many phone calls today?", "Did you talk with people for long?", "Any quiet time for yourself?", "Any off moment today?"];
 let later = [];
 function sunPath(l, next) {
   const P0 = [30, 150], P1 = [179, -50], P2 = [328, 150];
@@ -246,6 +249,7 @@ function usual(name) {
 const CLUES = [
   ["A meal over 1 hour off the usual time", (l) => { const m = l.filter((e) => e.type === "food" && MEALS.includes(e.meal)); return m.length ? m.some((e) => Math.abs(mins(clock(e)) - usual(e.meal)) > 60) : null; }],
   ["Had snacks", (l) => l.some((e) => e.type === "food" && e.meal === "Snack") ? true : l.some((e) => e.type === "none" && e.what === "snack") ? false : null],
+  ["10 or more phone calls", (l) => { const c = l.filter((e) => e.type === "phone" && e.calls); return c.length ? c.some((e) => e.calls >= 10) : l.some((e) => e.type === "none" && e.what === "calls") ? false : null; }],
   ["Talking over 2 hours", (l) => l.filter((e) => e.type === "phone" || e.type === "people").reduce((n, e) => n + e.minutes, 0) > 120],
   ["No me time", (l) => l.some((e) => e.type === "metime") ? false : l.some((e) => e.type === "none" && e.what === "metime") ? true : null],
   ["Slept less than 6 hours", (l) => { const s = l.filter((e) => e.type === "sleep"); return s.length ? s.reduce((n, e) => n + minutesSlept(e), 0) < 360 : null; }],
@@ -262,18 +266,22 @@ function week() {
     const done = filled(d) === 100;
     return `<span class="${done ? "done" : ""}" aria-label="${esc(nice(d))}: ${done ? "complete" : "not complete"}"><i>${done ? "✓" : ""}</i>${wd(d)}</span>`;
   }).join("")}</div></div>`;
-  const chart = (title, types, none, value) => {
+  const chart = (title, types, none, value, fmt = dur) => {
     const vals = dates.map((d) => {
       const l = on(d), hit = l.filter((e) => types.includes(e.type));
       if (hit.length) return hit.reduce((n, e) => n + value(e), 0);
       return l.some((e) => e.type === "none" && e.what === none) ? 0 : null;
     });
-    const top = Math.max(60, ...vals.filter((v) => v !== null));
-    return `<div class="card"><b>${title}</b>${dates.map((d, i) => `<div class="row"><span>${wd(d)}${on(d).some((e) => e.type === "attack") ? " ⚠️" : ""}</span>
+    const known = vals.filter((v) => v !== null);
+    const top = Math.max(fmt === dur ? 60 : 1, ...known);
+    const mean = known.length ? Math.round(known.reduce((n, v) => n + v, 0) / known.length) : null;
+    return `<div class="card"><b>${title}</b>${mean === null ? "" : `<div class="small">Average on filled days: ${mean ? fmt(mean) : "none"}</div>`}${dates.map((d, i) => `<div class="row"><span>${wd(d)}${on(d).some((e) => e.type === "attack") ? " ⚠️" : ""}</span>
       <span class="bar"><span style="width:${vals[i] === null ? 0 : (100 * vals[i]) / top}%"></span></span>
-      <span>${vals[i] === null ? "–" : vals[i] ? dur(vals[i]) : "None"}</span></div>`).join("")}</div>`;
+      <span>${vals[i] === null ? "–" : vals[i] ? fmt(vals[i]) : "None"}</span></div>`).join("")}</div>`;
   };
-  return ticks + chart("Sleep", ["sleep"], null, minutesSlept) + chart("Talking", ["phone", "people"], "talk", (e) => e.minutes) +
+  return ticks + chart("Sleep", ["sleep"], null, minutesSlept) + chart("Number of phone calls", ["phone"], "calls", (e) => e.calls || 1, String) +
+    chart("Time on calls", ["phone"], "calls", (e) => e.minutes) +
+    chart("Talking in person", ["people"], "talk", (e) => e.minutes) +
     chart("Me time", ["metime"], "metime", (e) => e.minutes) + `<div class="small">⚠️ marks a day with an off moment. A dash means not filled.</div>`;
 }
 function trendsView() {
@@ -281,7 +289,7 @@ function trendsView() {
   const bad = [], good = [];
   for (const d of days) {
     const l = on(d), a = l.find((e) => e.type === "attack");
-    if (a) bad.push(l.filter((e) => e.type === "sleep" || e.type === "none" || clock(e) <= clock(a)));
+    if (a) bad.push(l.filter((e) => e.type === "sleep" || e.type === "none" || e.allday || clock(e) <= clock(a)));
     else if (d < today()) good.push(l);
   }
   const rate = (set, test) => { const r = set.map(test).filter((x) => x !== null); return `${r.filter(Boolean).length} of ${r.length}`; };
@@ -347,7 +355,10 @@ const FIELDS = {
   exercise: (e) => select("kind", "What kind?", ["Walk", "Yoga", "Neck exercise", "Breathing", "Mild workout", "Strength training"], e.kind) + minutes(e.minutes),
   breathing: (e) => minutes(e.minutes || 10),
   shower: () => "",
-  phone: (e) => minutes(e.minutes),
+  phone: (e) => `<fieldset><legend>Number of calls</legend>${setters("calls", [1, 2, 3, 5, 8, 10, 15, 20].map((n) => [n, n]))}
+    <input id="f-calls" name="calls" type="number" inputmode="numeric" min="1" max="200" required value="${e.calls || (e.minutes ? 1 : "")}" placeholder="Or type the number" aria-label="Number of calls"></fieldset>
+    <fieldset><legend>A usual call lasts</legend>${setters("avg", [[2, "2 min"], [5, "5 min"], [10, "10 min"], [15, "15 min"], [30, "30 min"], [60, "1 hour"]])}
+    <input id="f-avg" name="avg" type="number" inputmode="numeric" min="1" max="600" required value="${e.avg || e.minutes || ""}" placeholder="Or type minutes" aria-label="Minutes in a usual call"></fieldset>`,
   screen: (e) => select("kind", "What?", ["Phone screen", "Social media", "Laptop", "TV", "Movie"], e.kind) + minutes(e.minutes || 60),
   people: (e) => minutes(e.minutes),
   metime: (e) => minutes(e.minutes || 15),
@@ -368,7 +379,7 @@ const QUICK = {
 };
 const TITLES = {
   Sleep: "How did you sleep?", Breakfast: "What did you eat for breakfast?", Lunch: "What did you eat for lunch?", Dinner: "What did you eat for dinner?",
-  Snack: "Any snacks or drinks?", Drink: "Any snacks or drinks?", Medicine: "Which medicines did you take?", Talking: "Did you talk for a long time?",
+  Snack: "Any snacks or drinks?", Drink: "Any snacks or drinks?", Medicine: "Which medicines did you take?", Talking: "How long did you talk in person?", "Phone calls": "How many calls today?",
   "Me time": "Any quiet time for yourself?", "Off moment": "What did you feel?", Exercise: "Any exercise or neck moves?", Breathing: "How long did you do breathing?",
   "Screen or TV": "How long on a screen?", "Head bath": "When was your head bath?", Note: "Anything else to note?",
 };
@@ -388,12 +399,12 @@ let notice = ""; // what was just saved or skipped, shown on the next question
 const LOOK = {
   Sleep: ["alarm-clock", "Morning"], Breakfast: ["utensils", "Morning"], Medicine: ["pill", "Morning"], Water: ["glass-water", "Day"],
   Lunch: ["soup", "Day"], Snack: ["cookie", "Day"], Drink: ["cup-soda", "Day"], Dinner: ["moon", "Evening"], Talking: ["messages-square", "Evening"],
-  "Me time": ["armchair", "Evening"], "Off moment": ["activity", "Off"], Exercise: ["dumbbell", "Extra"], Breathing: ["wind", "Extra"],
+  "Me time": ["armchair", "Evening"], "Off moment": ["activity", "Off"], "Phone calls": ["phone", "Evening"], Exercise: ["dumbbell", "Extra"], Breathing: ["wind", "Extra"],
   "Screen or TV": ["monitor-smartphone", "Extra"], "Head bath": ["shower-head", "Extra"], Note: ["notebook-pen", "Extra"],
 };
 function nameOf(type, meal) {
   if (type === "food") return meal || "Snack";
-  return { people: "Talking", phone: "Talking", attack: "Off moment", medicine: "Medicine" }[type] || TYPES[type];
+  return { people: "Talking", phone: "Phone calls", attack: "Off moment", medicine: "Medicine" }[type] || TYPES[type];
 }
 let toastTimer;
 function toast(text) {
@@ -433,16 +444,15 @@ function form(type, entry) {
   // Times are left blank on purpose: a pre-filled time would hide irregular habits.
   const time = e.id ? clock(e) : type === "attack" && day === today() ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : "";
   const hint = type === "food" && e.text ? `<p class="warn">Rough guess. Protein food: ${PROTEIN.test(e.text) ? "yes" : "not seen"}. Dairy: ${DAIRY.test(e.text) ? "yes" : "not seen"}.</p>` : "";
-  const talk = type === "people" || type === "phone" ? select("kind", "How?", ["In person", "On the phone"], type === "phone" ? "On the phone" : "In person") : "";
   const name = nameOf(type, e.meal);
   const word = name.toLowerCase();
   let fields = FIELDS[type](e);
   // Opened from a meal: the meal is already known, so do not ask again.
   if (type === "food" && MEALS.includes(e.meal)) fields = `<input type="hidden" name="meal" value="${esc(e.meal)}">` +
     eats(e.meal, e.text ?? "") + select("portion", "How much?", ["Small", "Normal", "Large"], e.portion || "Normal");
-  const ask = type === "attack" ? "What time did it happen?" : `What time was ${type === "food" ? word : "it"}?`;
+  const ask = type === "people" ? "What time was it?" : type === "attack" ? "What time did it happen?" : `What time was ${type === "food" ? word : "it"}?`;
   shell(name, e.date || day, `<h2>${TITLES[name] || esc(name)}</h2><form method="dialog" data-kind="${type}" data-id="${e.id || ""}">
-    ${type === "attack" ? fields + timeField("time", ask, time, QUICK.Other) : talk + fields + (type === "sleep" ? "" : timeField("time", ask, time, QUICK[name] || QUICK.Other))}
+    ${type === "attack" ? fields + timeField("time", ask, time, QUICK.Other) : fields + (type === "sleep" || type === "phone" ? "" : timeField("time", ask, time, QUICK[name] || QUICK.Other))}
     ${hint}<button class="primary">Save ${esc(word)}</button>
     ${e.id ? `<button type="button" class="other" data-delete="${e.id}">Delete</button>` : ""}</form>`);
 }
@@ -507,9 +517,9 @@ function add(data) { entries.push({ ...data, id: crypto.randomUUID(), updated: D
 document.addEventListener("submit", (ev) => {
   ev.preventDefault();
   const f = ev.target, data = Object.fromEntries(new FormData(f));
-  for (const k of ["minutes", "glasses"]) if (k in data) data[k] = Number(data[k]);
+  for (const k of ["minutes", "glasses", "calls", "avg"]) if (k in data) data[k] = Number(data[k]);
   let type = f.dataset.kind;
-  if (type === "people" || type === "phone") { type = data.kind === "On the phone" ? "phone" : "people"; delete data.kind; }
+  if (type === "phone") Object.assign(data, { minutes: data.calls * data.avg, allday: true, time: "23:00" });
   if (type === "sleep") data.time = data.wake;
   data.hour = Number(data.time.slice(0, 2));
   const old = entries.find((x) => x.id === f.dataset.id);
