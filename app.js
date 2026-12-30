@@ -77,6 +77,16 @@ const dur = (min) => (min >= 60 ? `${Math.floor(min / 60)} hr ${min % 60 ? (min 
 
 // Calls are counted for the whole day: how many, and how long a usual one lasts.
 const callText = (e) => (e.calls ? `${e.calls} call${e.calls > 1 ? "s" : ""}, about ${dur(e.avg)} each` : dur(e.minutes));
+function attackText(e) {
+  const what = e.what === "Head spinning" ? "Head spinning (vertigo)" : e.what === "Headache" ? "Headache (migraine)" : e.what;
+  return [what + (e.severity ? `, ${e.severity.toLowerCase()}` : ""),
+    e.start && e.start !== "Room spinning" && `Set off by: ${e.start}`,
+    e.lasted && `Lasted: ${e.lasted.toLowerCase()}`,
+    e.also && `Also: ${e.also}`,
+    e.vomit && `Vomiting: ${e.vomit === "Nausea" ? "felt like it" : e.vomit.toLowerCase()}`,
+    e.tablet && `Tablet to stop vomiting: ${e.tablet === "Yes" ? "yes" + (e.tabletName ? ` (${e.tabletName})` : "") : "no"}`,
+    e.text && `Before: ${e.text}`].filter(Boolean).join(". ");
+}
 function label(e) {
   switch (e.type) {
     case "food": return `${e.meal}: ${e.text} (${e.portion})`;
@@ -90,7 +100,7 @@ function label(e) {
     case "people": return `Talking in person, ${dur(e.minutes)}`;
     case "metime": return `Me time, ${dur(e.minutes)}`;
     case "sleep": return `Woke up. Slept ${dur(minutesSlept(e))} (${ampm(e.bed)} to ${ampm(e.wake)})`;
-    case "attack": return `${e.what === "Head spinning" ? "Head spinning (vertigo)" : e.what === "Headache" ? "Headache (migraine)" : e.what}, ${e.severity.toLowerCase()}. ${e.start}. Vomiting: ${e.vomit.toLowerCase()}${e.text ? ". " + e.text : ""}`;
+    case "attack": return attackText(e);
     case "none": return NONE[e.what];
     case "mood": return `Feeling: ${e.what}`;
     default: return e.text;
@@ -327,6 +337,9 @@ function summary() {
 const radios = (name, list, now) => `<div class="chips">${list.map((o) => `<label class="chip"><input type="radio" name="${name}" value="${esc(o)}" ${o === now ? "checked" : ""}><span>${esc(o)}</span></label>`).join("")}</div>`;
 const select = (name, text, list, now) => `<fieldset><legend>${text}</legend>${radios(name, list, list.includes(now) ? now : list[0])}</fieldset>`;
 const input = (name, text, value, extra = "") => `<label for="f-${name}">${text}</label><input id="f-${name}" name="${name}" value="${esc(value)}" ${extra}>`;
+const same = (list) => list.map((x) => [x, x]);
+// One tap choice with nothing chosen in advance: [stored value, words shown].
+const ask1 = (name, text, pairs, now, required) => `<fieldset><legend>${text}</legend><div class="chips">${pairs.map(([v, t]) => `<label class="chip"><input type="radio" name="${name}" value="${v}" ${v === now ? "checked" : ""} ${required ? "required" : ""}><span>${t}</span></label>`).join("")}</div></fieldset>`;
 // Tapping a choice fills the box below it, so typing is only needed for something new.
 const setters = (id, pairs) => `<div class="chips">${pairs.map(([v, t]) => `<button type="button" class="chip" data-set="f-${id}" data-v="${v}" aria-pressed="false">${t}</button>`).join("")}</div>`;
 const adders = (id, list) => `<div class="chips">${list.map((v) => `<button type="button" class="chip" data-add="f-${id}" data-v="${esc(v)}" aria-pressed="false">${esc(v)}</button>`).join("")}</div>`;
@@ -364,10 +377,15 @@ const FIELDS = {
   metime: (e) => minutes(e.minutes || 15),
   sleep: (e) => timeField("bed", "Went to bed", e.bed || "", ["21:30", "22:00", "22:30", "23:00", "23:30", "00:00"]) + timeField("wake", "Woke up", e.wake || "", ["05:30", "06:00", "06:30", "07:00", "07:30", "08:00"]),
   note: (e) => input("text", "Note", e.text ?? "", "required"),
-  attack: (e) => select("what", "What are you feeling?", ["Head spinning", "Headache", "Not feeling right"], e.what) +
-    select("start", "How did it start?", ["Room spinning", "Turning my head", "Getting up", "Lying down", "Light-headed", "Not sure"], e.start) +
-    select("severity", "How bad?", ["Mild", "Medium", "Severe"], e.severity) +
-    select("vomit", "Feel like vomiting?", ["No", "Nausea", "Vomited"], e.vomit) +
+  attack: (e) => ask1("what", "What did you feel?", [["Head spinning", "Head or room spinning"], ["Headache", "Headache"], ["Not feeling right", "Not feeling right"]], e.what, true) +
+    ask1("severity", "How bad?", same(["Mild", "Medium", "Severe"]), e.severity) +
+    ask1("start", "What set it off?", same(["Turning my head", "Turning in bed", "Lying down", "Getting up", "Bending down", "Looking up", "Walking", "Sitting still", "Not sure"]), e.start) +
+    ask1("lasted", "How long did it last?", same(["Seconds", "A few minutes", "About an hour", "Some hours", "A day or more", "Still going"]), e.lasted) +
+    `<fieldset><legend>Anything else with it?</legend>${adders("also", ["Ringing in ear", "Blocked ear", "Hearing less", "Headache", "Light or noise bothers", "Feeling unsteady"])}
+      <input id="f-also" name="also" value="${esc(e.also ?? "")}" placeholder="Or type here" aria-label="Anything else with it"></fieldset>` +
+    ask1("vomit", "Any vomiting?", [["No", "No feeling of it"], ["Nausea", "Felt like it"], ["Vomited", "Vomited"]], e.vomit, true) +
+    ask1("tablet", "Tablet to stop vomiting?", [["No", "No tablet"], ["Yes", "Took a tablet"]], e.tablet, true) +
+    input("tabletName", "Tablet name, if you know it", e.tabletName ?? "", 'autocomplete="off"') +
     `<fieldset><legend>What were you doing just before?</legend>${adders("text", ["On the phone", "Screen", "Talking", "Walking", "Resting", "Head bath"])}
       <input id="f-text" name="text" value="${esc(e.text ?? "")}" placeholder="Or type here" aria-label="Just before"></fieldset>` +
     `<p class="warn">Sudden bad headache, weakness, numbness, double vision or trouble speaking: call 112 now.</p>`,
@@ -380,7 +398,7 @@ const QUICK = {
 const TITLES = {
   Sleep: "How did you sleep?", Breakfast: "What did you eat for breakfast?", Lunch: "What did you eat for lunch?", Dinner: "What did you eat for dinner?",
   Snack: "Any snacks or drinks?", Drink: "Any snacks or drinks?", Medicine: "Which medicines did you take?", Talking: "How long did you talk in person?", "Phone calls": "How many calls today?",
-  "Me time": "Any quiet time for yourself?", "Off moment": "What did you feel?", Exercise: "Any exercise or neck moves?", Breathing: "How long did you do breathing?",
+  "Me time": "Any quiet time for yourself?", "Off moment": "Tell us about it", Exercise: "Any exercise or neck moves?", Breathing: "How long did you do breathing?",
   "Screen or TV": "How long on a screen?", "Head bath": "When was your head bath?", Note: "Anything else to note?",
 };
 // The full-screen frame every question uses.
